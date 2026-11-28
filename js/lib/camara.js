@@ -9,18 +9,18 @@ import { abrirHoja } from './hoja.js';
  * @param {() => void} o.onGaleria   abre el selector de archivos (debe llamarse en el mismo toque)
  * @param {number} [o.max]  fotos que aún caben
  */
-export function abrirCamara({ onFoto, onGaleria, max = 3 }) {
+export function abrirCamara({ onFoto, onGaleria, max = 3, titulo = 'Foto de la comida', subtitulo = 'El plato entero, con los cubiertos o la mano a la vista', pista = 'Encuadra el plato y pulsa el botón.', guia = true }) {
   let stream = null; let hechas = 0;
   const video = h('video', { class: 'camara-video', playsinline: true, muted: true, autoplay: true });
   video.muted = true; video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', '');
   const flash = h('div', { class: 'camara-flash', 'aria-hidden': 'true' });
-  const marco = h('div', { class: 'camara-marco' }, video, flash, h('div', { class: 'camara-guia', 'aria-hidden': 'true' }));
+  const marco = h('div', { class: 'camara-marco' }, video, flash, guia ? h('div', { class: 'camara-guia', 'aria-hidden': 'true' }) : null);
   const estado = h('p', { class: 'camara-estado', role: 'status', 'aria-live': 'polite' }, 'Abriendo la cámara…');
   const disparar = h('button', { type: 'button', class: 'camara-disparar', 'aria-label': 'Hacer la foto', disabled: true });
   const galeria = h('button', { type: 'button', class: 'camara-lateral' }, 'Galería');
   const listo = h('button', { type: 'button', class: 'camara-lateral camara-listo' }, 'Listo');
   const parar = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; };
-  const hj = abrirHoja({ titulo: 'Foto de la comida', subtitulo: 'El plato entero, con los cubiertos o la mano a la vista', alta: true, clase: 'hoja-camara', onCerrar: parar });
+  const hj = abrirHoja({ titulo, subtitulo, alta: true, clase: 'hoja-camara', onCerrar: parar });
   hj.poner([marco, estado, h('div', { class: 'camara-controles' }, galeria, disparar, listo)]);
 
   galeria.addEventListener('click', () => { onGaleria(); hj.cerrar(); });
@@ -48,7 +48,7 @@ export function abrirCamara({ onFoto, onGaleria, max = 3 }) {
       video.srcObject = stream;
       await video.play().catch(() => {});
       disparar.disabled = false;
-      estado.textContent = 'Encuadra el plato y pulsa el botón.';
+      estado.textContent = pista;
       marco.classList.add('lista');
     } catch (err) {
       console.error(err);
