@@ -729,6 +729,38 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
    - Hojas inferiores con efecto muelle, fondo difuminado y cierre arrastrando hacia abajo (`js/lib/hoja.js`), para cambiar ejercicio, la cámara y el menú "⋯" de la revisión (ahora hoja de acciones, con confirmación de descarte en otra hoja). Se suman a los plegables de Comida, la entrada de cada pantalla, el detalle del Diario que se despliega y la respuesta de las pestañas al tocar. Todo respeta "Reducir movimiento".
    - El formulario de serie a mano sigue en la página: dentro de una hoja chocaría con el teclado del iPhone. Valorarlo aparte.
 
+16. **Cuerpo con el mismo estilo que el resto y medir más rápido (28 de noviembre de 2026). DESARROLLADO.**
+   - Petición: el módulo de medidas estaba anticuado y tardaba mucho en procesar lo dictado.
+   - **Rápido:** con el dictado del iPhone, el texto se entiende en el propio móvil (`js/lib/medidas-dictado.js`: partes, lados, cifras o números en palabras como «noventa y nueve coma cinco», peso). Cada medida aparece como una ficha mientras se habla y, al parar, se pasa a revisar al instante, sin llamar a la IA. Solo si queda algo sin entender se manda **el texto** (no el audio) a `body.extract`, con el modelo rápido. Con "grabación de audio" en Ajustes se sigue mandando el audio como antes. Los rangos válidos coinciden con el servidor (test).
+   - **Inicio:**
+     - resumen plegable con peso (media de 7 días), cintura y avance hacia el objetivo; desplegado, el progreso y las gráficas;
+     - medidas con cinta en una tarjeta plegable con los cambios;
+     - báscula plegable;
+     - barra flotante con el último peso, "Báscula" y "+ Medir".
+   - **Medir:** "‹ Cuerpo", fecha plegada, un botón grande "Dictar medidas" con ondas, fichas en vivo, "Anotar a mano" y la guía.
+   - **Báscula:** pantallazo de su app o foto a la pantalla con la cámara de la app (`abrirCamara` ahora admite título, pista y sin guía redonda).
+   - **Revisión:** tronco en dos columnas; brazos y piernas con derecho e izquierdo lado a lado; lo entendido resaltado; la última medida como texto gris; cambios de más del 10 % marcados; "Guardar" en la barra flotante con cuántos datos se entendieron.
+17. **Recomendaciones en los correos a partir de todos los módulos (28 de noviembre de 2026). PROPUESTO, sin desarrollar.**
+   - **Hoy:**
+     - El balance del domingo (19:00) resume entrenamiento, carreras, cuerpo y comida. Avisa de los micronutrientes bajos ("Poco hierro") y del plan de la semana: ajuste de calorías, grupos con prioridad y ejercicios estancados.
+     - El aviso diario de las 7:00 solo dice qué sesión toca tras N días sin entrenar.
+     - **Ninguno recomienda alimentos ni ejercicios concretos.**
+   - **Propuesta:** una sección "Recomendaciones" con reglas locales (sin gastar IA), cruzando todos los módulos:
+     - **Comida:**
+       - por cada micronutriente bajo de la semana, 2 o 3 alimentos que lo aportan, con la receta propuesta si la hay;
+       - si la proteína media queda corta, alimentos y cantidades para llegar;
+       - días sin apuntar.
+     - **Ejercicio:**
+       - grupos por debajo del volumen mínimo, con un ejercicio sugerido;
+       - ejercicios estancados, con una variante de las alternativas;
+       - si un ejercicio se ha cambiado varias veces, proponer dejar el sustituto en el plan;
+       - molestias repetidas.
+     - **Cuerpo:**
+       - si hace más de dos semanas que no te mides, recordarlo;
+       - peso y cintura frente al objetivo y el ritmo.
+     - **Aviso diario:** una línea con el foco del día (por ejemplo, "hoy prioriza proteína en la cena").
+     - Todo con el aviso de que no sustituye a un profesional.
+
 ### Fallo del 24 de noviembre de 2026: sesión duplicada y progreso "perdido"
 - **Qué pasó:** al abrir Hoy, dos cargas a la vez (`hoy.load`) generaron dos sesiones del mismo día en el mismo minuto. Se empezó una y se registraron las series. Al volver a Hoy, el servidor devolvió la otra, vacía: `planToday` cogía la primera del archivo y una planificada sin hora de inicio se ordena antes que la empezada. Al pulsar "Empezar sesión", la app pasó a la vacía. Las series no se borraron: siguieron en la primera sesión, que después se descartó desde la revisión. Descartar solo la marca (`status: 'discarded'`); los datos siguen en Drive.
 - **Arreglo:**

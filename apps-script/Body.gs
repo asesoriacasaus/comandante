@@ -126,9 +126,17 @@ function sanitizeExtraction_(ai) {
 /** Dictado de medidas: audio → medidas propuestas. No guarda nada: el usuario revisa y confirma. */
 function bodyExtract(p) {
   if (p && p.kind === 'image') return bodyExtractImage(p);
-  const mime = validateMedia_('audio', p.mime, p.data);
-  const ai = callJson_('FAST', BODY_SYSTEM_, { tarea: 'Extrae las medidas dictadas en el audio' }, BODY_SCHEMA_, validateBodyExtraction_,
-    [{ inlineData: { mimeType: mime, data: p.data } }]);
+  let ai;
+  if (p && typeof p.text === 'string') {
+    // Texto del dictado del iPhone que el móvil no entendió del todo: mucho más rápido y barato que mandar el audio.
+    const texto = validateText_(p.text);
+    ai = callJson_('FAST', BODY_SYSTEM_.replace('el audio de una persona que dicta', 'el texto dictado por una persona con'),
+      { tarea: 'Extrae las medidas de este texto dictado', texto: texto }, BODY_SCHEMA_, validateBodyExtraction_);
+  } else {
+    const mime = validateMedia_('audio', p.mime, p.data);
+    ai = callJson_('FAST', BODY_SYSTEM_, { tarea: 'Extrae las medidas dictadas en el audio' }, BODY_SCHEMA_, validateBodyExtraction_,
+      [{ inlineData: { mimeType: mime, data: p.data } }]);
+  }
   const res = sanitizeExtraction_(ai);
   const latest = latestMeasurements_(readJson_('body.json', []));
   return { transcript: ai.transcript.slice(0, 2000), measurements: res.measurements, weightKg: res.weightKg, rejected: res.rejected,
