@@ -37,17 +37,24 @@ function buildFoodDb_(meals) {
 }
 
 /** Pura: comidas que se repiten (los mismos alimentos al menos 2 veces en 60 días), la más reciente de cada una. */
+/**
+ * Comidas que se repiten (mismos alimentos) en los últimos 60 días, con cuándo se suelen comer: los minutos del día de cada vez
+ * (`minutos`, con hora) y cuántas veces cayó en cada día de la semana (`dias`, 0 = domingo). El móvil elige con eso qué proponer.
+ */
 function frequentMeals_(meals, todayIso) {
   const by = {};
   (meals || []).forEach((m) => {
     if (m.mealType === 'supplement' || !(m.items || []).length || daysBetween_(m.date, todayIso) > 60) return;
     const firma = m.items.map((it) => claveAlimento_(it.name)).sort().join('|');
-    const prev = by[firma];
-    if (!prev || prev.ultima <= m.date) by[firma] = { mealType: m.mealType || null, items: m.items, ultima: m.date, veces: (prev ? prev.veces : 0) + 1 };
-    else prev.veces += 1;
+    const x = by[firma] || (by[firma] = { mealType: null, items: null, ultima: '', veces: 0, minutos: [], dias: [0, 0, 0, 0, 0, 0, 0] });
+    x.veces += 1;
+    if (x.ultima <= m.date) { x.ultima = m.date; x.items = m.items; x.mealType = m.mealType || x.mealType; }
+    const hm = /^(\d{2}):(\d{2})$/.exec(m.time || '');
+    if (hm) x.minutos.push(Number(hm[1]) * 60 + Number(hm[2]));
+    x.dias[new Date(m.date + 'T12:00:00Z').getUTCDay()] += 1;
   });
   return Object.keys(by).map((k) => by[k]).filter((x) => x.veces >= 2)
-    .sort((a, b) => b.veces - a.veces || (a.ultima < b.ultima ? 1 : -1)).slice(0, 6);
+    .sort((a, b) => b.veces - a.veces || (a.ultima < b.ultima ? 1 : -1)).slice(0, 12);
 }
 
 function foodsList() {

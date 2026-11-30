@@ -51,6 +51,7 @@ const SHELL = [
   './js/lib/camara.js',
   './js/lib/alternativas.js',
   './js/lib/medidas-dictado.js',
+  './js/lib/sugerencias-comida.js',
   './js/views/cambiar.js',
   './js/lib/ediciones.js',
   './js/views/progreso.js',
