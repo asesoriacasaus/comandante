@@ -761,6 +761,12 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
      - **Aviso diario:** una línea con el foco del día (por ejemplo, "hoy prioriza proteína en la cena").
      - Todo con el aviso de que no sustituye a un profesional.
 
+18. **"¿Lo de siempre?" según el día y la hora (30 de noviembre de 2026). DESARROLLADO.**
+   - Petición: si una comida se repite a ciertas horas o días (por ejemplo, tostada con jamón y aceite y café con leche los jueves y viernes por la mañana), proponerla al ir a apuntar, para elegirla con un toque o meter otra, sin gastar IA.
+   - **Servidor:** `frequentMeals_` (`Foods.gs`) guarda de cada comida repetida (mismos alimentos, últimos 60 días, al menos 2 veces) las horas (`minutos`) y cuántas veces cayó en cada día de la semana (`dias`). Hasta 12 comidas.
+   - **Móvil:** `sugerirComidas` (`js/lib/sugerencias-comida.js`) puntúa cada una por las veces, el día de la semana y la cercanía a su hora habitual. Las comidas antiguas sin hora usan la hora típica de su tipo. No propone un tipo ya apuntado ese día, salvo el snack.
+   - **Pantalla:** si alguna encaja de verdad, arriba de "Añadir comida" sale una tarjeta "¿Lo de siempre? · Desayuno", con los alimentos, el motivo ("Los jueves y viernes, sobre las 09:09 · 8 veces"), las kcal, "Apuntar" y "Es otra cosa". "Apuntar" va a revisar sin IA, con su tipo y la hora de ahora. El resto de "Lo de siempre" se ordena por lo que mejor encaja y muestra su motivo. Se recalcula al cambiar el día o la hora.
+
 ### Fallo del 24 de noviembre de 2026: sesión duplicada y progreso "perdido"
 - **Qué pasó:** al abrir Hoy, dos cargas a la vez (`hoy.load`) generaron dos sesiones del mismo día en el mismo minuto. Se empezó una y se registraron las series. Al volver a Hoy, el servidor devolvió la otra, vacía: `planToday` cogía la primera del archivo y una planificada sin hora de inicio se ordena antes que la empezada. Al pulsar "Empezar sesión", la app pasó a la vacía. Las series no se borraron: siguieron en la primera sesión, que después se descartó desde la revisión. Descartar solo la marca (`status: 'discarded'`); los datos siguen en Drive.
 - **Arreglo:**

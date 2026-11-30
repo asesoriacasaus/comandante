@@ -1322,6 +1322,10 @@ function test_pure_food_db() {
   const fr = frequentMeals_(meals, '2026-11-21');
   assert_(fr.length === 1 && fr[0].veces === 2 && fr[0].ultima === '2026-11-10' && fr[0].items[0].quantity === 3, 'comida que se repite, la más reciente');
   assert_(frequentMeals_(meals, '2027-03-01').length === 0, 'solo los últimos 60 días');
+  // Cuándo se suele comer: minutos del día y días de la semana (2026-11-01 domingo, 2026-11-10 martes).
+  const conHora = meals.map((m, i) => Object.assign({}, m, { time: i === 0 ? '09:10' : i === 1 ? '08:50' : null }));
+  const f2 = frequentMeals_(conHora, '2026-11-21')[0];
+  assert_(f2.minutos.join() === '550,530' && f2.dias[0] === 1 && f2.dias[2] === 1 && f2.dias[4] === 0, 'horas y días: ' + JSON.stringify(f2));
   return 'ok';
 }
 

@@ -660,3 +660,13 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .campo-medida.relleno input { background: var(--oliva-suave); font-weight: 700; }
 .campo-medida.sospechosa input { box-shadow: 0 0 0 2px var(--error); }
 .revision-medidas .bloque > label:first-of-type { margin-top: 0; }
+
+/* "¿Lo de siempre?" destacado al añadir comida */
+.sugerida { margin: 0 0 14px; padding: 16px 18px; border-radius: var(--radio); background: var(--oscuro); color: #f4f1e8; box-shadow: var(--sombra);
+  animation: subir .5s cubic-bezier(.32, .72, 0, 1) both; transition: opacity .25s ease, transform .25s ease; }
+.sugerida .etiqueta { color: rgba(244, 241, 232, .75); }
+.sugerida b { display: block; margin: 6px 0 2px; font: 700 19px/1.25 var(--sans); }
+.sugerida small { display: block; color: rgba(244, 241, 232, .8); font: 500 13px var(--sans); }
+.sugerida .acciones { margin: 12px 0 0; }
+.sugerida .btn-sec { background: rgba(255, 255, 255, .14); color: #f4f1e8; }
+.sugerida.saliendo { opacity: 0; transform: translateY(-8px) scale(.97); }

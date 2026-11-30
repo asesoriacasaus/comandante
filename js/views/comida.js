@@ -6,6 +6,7 @@ import { blobToBase64, shrinkImage } from '../lib/media.js';
 import { createRecorder } from '../recorder.js';
 import { crearOndas } from '../lib/ondas.js';
 import { abrirCamara } from '../lib/camara.js';
+import { sugerirComidas, minutosDe } from '../lib/sugerencias-comida.js';
 import { swr, borrar, leer } from '../lib/cache.js';
 import { estimarLocal, contarAhorroLocal } from '../lib/alimentos.js';
 import { ponerBarra, avisar } from '../lib/barra.js';
@@ -344,21 +345,38 @@ function pantallaAnadir(el, st, opciones = {}) {
   // Base de alimentos propia: se trae en silencio y se guarda en el móvil. Sin ella todo va a la IA como siempre.
   let base = (leer('alimentos') || {}).data || null;
   const cajaSiempre = h('div', { class: 'bloque', hidden: true });
+  const cajaSugerida = h('div', { class: 'sugerida-caja', 'aria-live': 'polite' });
+  let sugeridaFuera = false;   // "Es otra cosa": no se vuelve a proponer en esta pantalla
+  // Repetir una comida: se apunta igual que la última vez, sin IA, con el tipo de siempre y la hora de ahora.
+  const repetir = (f) => {
+    contarAhorroLocal(localStorage, 'repetir');
+    pantallaRevision(el, st, { items: f.items.map((i) => Object.assign({}, i)), mealType: f.mealType, time: null, warnings: [], transcript: null, local: 'repetida' }, 'repeat', dia.value, [], null, hora());
+  };
   const pintarSiempre = () => {
     const fr = (base && base.frecuentes) || [];
-    cajaSiempre.hidden = !fr.length;
-    if (!fr.length) return;
+    const contexto = { fecha: dia.value || st.date, minuto: minutosDe(horaCampo.value) };
+    // La propuesta destacada encaja con el día de la semana y la hora; no repite un tipo ya apuntado ese día.
+    const ya = dia.value === st.date ? (st.meals || []).map((m) => m.mealType) : [];
+    const top = sugeridaFuera ? null : sugerirComidas(fr, Object.assign({ yaApuntados: ya }, contexto)).find((x) => x.destacada) || null;
+    if (top) {
+      const f = top.comida;
+      cajaSugerida.replaceChildren(h('div', { class: 'sugerida' },
+        h('p', { class: 'etiqueta' }, '¿Lo de siempre? · ' + (MEAL_TYPES_ES[f.mealType] || 'Comida')),
+        h('b', {}, f.items.map((i) => i.name).join(', ')),
+        h('small', {}, top.motivo + ' · ' + fmtInt(sumItems(f.items).kcal) + ' kcal'),
+        h('div', { class: 'acciones compactas' },
+          h('button', { type: 'button', class: 'btn', onClick: () => repetir(f) }, 'Apuntar'),
+          h('button', { type: 'button', class: 'btn btn-sec', onClick: () => { sugeridaFuera = true; cajaSugerida.firstChild.classList.add('saliendo'); setTimeout(pintarSiempre, 260); } }, 'Es otra cosa'))));
+    } else cajaSugerida.replaceChildren();
+    // El resto de "Lo de siempre", ordenado por lo que mejor encaja ahora.
+    const resto = sugerirComidas(fr, contexto).filter((x) => !top || x.comida !== top.comida);
+    cajaSiempre.hidden = !resto.length;
+    if (!resto.length) return;
     cajaSiempre.replaceChildren(h('p', { class: 'etiqueta' }, 'Lo de siempre'),
-      h('div', { class: 'siempre' }, ...fr.map((f) => {
-        const kcal = sumItems(f.items).kcal;
-        return h('button', { type: 'button', class: 'siempre-btn', onClick: () => {
-          contarAhorroLocal(localStorage, 'repetir');
-          pantallaRevision(el, st, { items: f.items.map((i) => Object.assign({}, i)), mealType: f.mealType, time: null, warnings: [], transcript: null, local: 'repetida' }, 'repeat', dia.value, [], null, hora());
-        } }, h('b', {}, f.items.map((i) => i.name).join(', ')), h('small', {}, (MEAL_TYPES_ES[f.mealType] || 'Comida') + ' · ' + fmtInt(kcal) + ' kcal · ' + f.veces + ' veces'));
-      })),
+      h('div', { class: 'siempre' }, ...resto.map(({ comida: f, motivo }) => h('button', { type: 'button', class: 'siempre-btn', onClick: () => repetir(f) },
+        h('b', {}, f.items.map((i) => i.name).join(', ')), h('small', {}, (MEAL_TYPES_ES[f.mealType] || 'Comida') + ' · ' + fmtInt(sumItems(f.items).kcal) + ' kcal · ' + motivo.charAt(0).toLowerCase() + motivo.slice(1))))),
       h('p', { class: 'nota' }, 'Un toque y se apunta igual que la última vez, sin gastar IA. Podrás ajustar las cantidades.'));
   };
-  swr('alimentos', async () => call('foods.list', {}, { timeoutMs: 60000, silent: true }), (d) => { base = d; pintarSiempre(); }).catch(() => { /* sin base: todo a la IA */ });
   let grabando = false;
   const dia = h('input', { type: 'date', value: st.date, max: st.today, 'aria-label': 'Día de la comida' });
   // La hora de la comida: por defecto, la de ahora; si la cambias, manda la tuya.
@@ -376,9 +394,9 @@ function pantallaAnadir(el, st, opciones = {}) {
   };
   const atajos = h('div', { class: 'chips-datos' },
     ...[['Hoy', st.today], ['Ayer', sumarDias(st.today, -1)], ['Anteayer', sumarDias(st.today, -2)]].map(([t, d]) =>
-      h('button', { type: 'button', class: 'chip chip-boton', 'data-dia': d, onClick: () => { dia.value = d; pintarCuando(); } }, t)));
-  dia.addEventListener('change', pintarCuando);
-  horaCampo.addEventListener('change', pintarCuando);
+      h('button', { type: 'button', class: 'chip chip-boton', 'data-dia': d, onClick: () => { dia.value = d; pintarCuando(); pintarSiempre(); } }, t)));
+  dia.addEventListener('change', () => { pintarCuando(); pintarSiempre(); });
+  horaCampo.addEventListener('change', () => { pintarCuando(); pintarSiempre(); });
   const miniaturas = h('div', { class: 'miniaturas' });
   const archivo = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
   const btnFoto = h('button', { type: 'button', class: 'captura' }, h('b', {}, 'Foto'), h('small', {}, 'del plato o la etiqueta'));
@@ -463,6 +481,7 @@ function pantallaAnadir(el, st, opciones = {}) {
   el.replaceChildren(h('section', { class: 'anadir-comida' },
     h('div', { class: 'cab-volver' }, h('button', { type: 'button', class: 'volver', 'aria-label': 'Volver a Comida', onClick: salir }, '‹ Comida')),
     h('h2', {}, 'Añadir comida'),
+    cajaSugerida,
     plegable({ clase: 'cuando', abierto: false, etiqueta: null,
       cabecera: h('span', { class: 'cuando-cab' }, h('span', { class: 'etiqueta' }, 'Cuándo'), cuandoTexto),
       cuerpo: [h('div', { class: 'rejilla' }, h('label', {}, 'Día', dia), h('label', {}, 'Hora', horaCampo)), atajos] }),
@@ -473,6 +492,8 @@ function pantallaAnadir(el, st, opciones = {}) {
     h('p', { class: 'nota' }, 'Foto: del plato entero, con los cubiertos o la mano a la vista para calcular la cantidad; hasta 3, también vale la etiqueta del envase. Puedes juntar foto, voz y texto.'),
     cajaSiempre));
   pintarCuando();
+  pintarSiempre();
+  swr('alimentos', async () => call('foods.list', {}, { timeoutMs: 60000, silent: true }), (d) => { base = d; if (cajaSiempre.isConnected) pintarSiempre(); }).catch(() => { /* sin base: todo a la IA */ });
   // Desde el botón flotante "Foto": se abre directamente la cámara de la app.
   if (opciones.foto) abrirFoto();
 }
