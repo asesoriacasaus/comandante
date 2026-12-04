@@ -670,3 +670,15 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .sugerida .acciones { margin: 12px 0 0; }
 .sugerida .btn-sec { background: rgba(255, 255, 255, .14); color: #f4f1e8; }
 .sugerida.saliendo { opacity: 0; transform: translateY(-8px) scale(.97); }
+
+/* Cambiar un alimento de una comida guardada */
+.alimento-fila { width: 100%; text-align: left; }
+.cantidad { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.cantidad .contador-btn { width: 56px; height: 56px; min-height: 56px; font-size: 26px; }
+.cantidad-campo { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cantidad-campo input { margin: 0; text-align: center; font: 700 24px var(--sans); }
+.cantidad-campo span { font: 600 15px var(--sans); color: var(--tinta-2); }
+.alimento-resumen { margin: 14px 0; text-align: center; font: 500 15px var(--sans); color: var(--tinta-2); }
+.alimento-resumen b { color: var(--tinta); font-size: 20px; }
+.alimento-resumen.late { animation: desplegar .25s ease both; }
+.hoja .btn-ancho + .estado + .acciones-lista, .hoja .estado + .acciones-lista { margin-top: 12px; }

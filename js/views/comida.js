@@ -7,11 +7,12 @@ import { createRecorder } from '../recorder.js';
 import { crearOndas } from '../lib/ondas.js';
 import { abrirCamara } from '../lib/camara.js';
 import { sugerirComidas, minutosDe } from '../lib/sugerencias-comida.js';
+import { abrirHoja } from '../lib/hoja.js';
 import { swr, borrar, leer } from '../lib/cache.js';
 import { estimarLocal, contarAhorroLocal } from '../lib/alimentos.js';
 import { ponerBarra, avisar } from '../lib/barra.js';
 import { plegable, recordado, recordar } from '../lib/plegable.js';
-import { MEAL_TYPES_ES, UNITS, scaleItem, pct, warningText, sumItems, fmtInt, fmtDec, estadoMicros, agruparMicros, FUENTES, escalaMicro, anillo, diasSemana, huecosRecientes, TIPOS_ELEGIBLES, fraccionReparto, textoReparto, repartir, desgloseMicro, avisoSol, NOTAS_MICRO } from '../lib/nutrition.js';
+import { MEAL_TYPES_ES, UNITS, scaleItem, pct, warningText, sumItems, fmtInt, fmtDec, estadoMicros, agruparMicros, FUENTES, escalaMicro, anillo, diasSemana, huecosRecientes, TIPOS_ELEGIBLES, fraccionReparto, textoReparto, repartir, desgloseMicro, avisoSol, NOTAS_MICRO, editarAlimento } from '../lib/nutrition.js';
 
 const vigente = (el) => el.dataset.route === 'comida';
 let recorder = null;
@@ -292,10 +293,57 @@ function comidaNodo(el, st, m) {
       h('span', { class: 'comida-texto' }, h('b', {}, MEAL_TYPES_ES[m.mealType] || 'Comida'), h('small', {}, (m.items || []).map((i) => i.name).join(', '))),
       h('span', { class: 'comida-kcal' }, fmtInt(total.kcal), h('small', {}, ' kcal'))),
     cuerpo: [
-      h('ul', { class: 'lista' }, m.items.map((it) => h('li', { class: 'fila medida' }, h('span', {}, it.name + ' · ' + fmtDec(it.quantity) + ' ' + it.unit), h('span', { class: 'valor-medida' }, fmtInt(it.kcal) + ' kcal')))),
+      // Cada alimento se toca para cambiar la cantidad o quitarlo, sin borrar la comida entera.
+      h('ul', { class: 'lista' }, m.items.map((it, i) => h('li', {}, h('button', { type: 'button', class: 'fila fila-boton alimento-fila', 'aria-label': 'Cambiar ' + it.name,
+        onClick: () => editarAlimentoGuardado(el, m, i) }, h('span', {}, it.name + ' · ' + fmtDec(it.quantity) + ' ' + it.unit), h('span', { class: 'valor-medida' }, fmtInt(it.kcal) + ' kcal'))))),
+      h('p', { class: 'nota' }, 'Toca un alimento para cambiar la cantidad o quitarlo.'),
       h('p', { class: 'detalle' }, 'P ' + fmtInt(total.proteinG) + ' g · H ' + fmtInt(total.carbsG) + ' g · G ' + fmtInt(total.fatG) + ' g' + (m.portion && m.portion.text ? ' · ' + m.portion.text : '')),
       h('div', { class: 'acciones compactas' }, borrarBtn)]
   });
+}
+
+/** Hoja para un alimento de una comida ya guardada: cambiar la cantidad (nutrientes reescalados) o quitarlo. */
+function editarAlimentoGuardado(el, m, i) {
+  const it = m.items[i];
+  let cantidad = it.quantity;
+  const estado = h('p', { class: 'estado', role: 'status', 'aria-live': 'polite' });
+  const campo = h('input', { inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Cantidad de ' + it.name, value: fmtDec(it.quantity) });
+  const resumen = h('p', { class: 'alimento-resumen' });
+  const pintar = () => {
+    const n = scaleItem(it, cantidad);
+    resumen.replaceChildren(h('b', {}, fmtInt(n.kcal) + ' kcal'), h('span', {}, ' · P ' + fmtInt(n.proteinG) + ' g · H ' + fmtInt(n.carbsG) + ' g · G ' + fmtInt(n.fatG) + ' g'));
+    resumen.classList.remove('late'); void resumen.offsetWidth; resumen.classList.add('late');
+  };
+  const fijar = (v) => { if (!(v > 0)) return; cantidad = Math.round(v * 100) / 100; campo.value = fmtDec(cantidad); pintar(); };
+  campo.addEventListener('input', () => { const n = parseNum(campo.value); if (n !== null && n > 0) { cantidad = n; pintar(); } });
+  const paso = it.unit === 'g' || it.unit === 'ml' ? (it.quantity >= 100 ? 25 : 10) : 1;
+  const guardar = async (cambio, btn) => {
+    btn.disabled = true; estado.className = 'estado'; estado.textContent = 'Guardando…';
+    try {
+      const record = editarAlimento(m, i, cambio);
+      if (record) await call('commit', { entity: 'meal', record }, { timeoutMs: 60000 });
+      else await call('meal.delete', { id: m.id, date: m.date }, { timeoutMs: 60000 });   // era el único alimento
+      borrar('comida:' + m.date);
+      await hj.cerrar();
+      avisar(cambio.quitar ? (record ? it.name + ' quitado' : 'Comida borrada') : 'Cantidad cambiada ✓');
+      if (vigente(el)) render(el);
+    } catch (err) { console.error(err); btn.disabled = false; estado.className = 'estado error'; estado.textContent = err.message; }
+  };
+  const hj = abrirHoja({ titulo: it.name, subtitulo: (MEAL_TYPES_ES[m.mealType] || 'Comida') + (m.time ? ' · ' + m.time : '') + ' · ahora ' + fmtDec(it.quantity) + ' ' + it.unit });
+  const quitar = h('button', { type: 'button', class: 'accion-item peligro' }, m.items.length > 1 ? 'Quitar este alimento' : 'Quitar (era el único: se borra la comida)');
+  quitar.addEventListener('click', () => guardar({ quitar: true }, quitar));
+  const guardarBtn = h('button', { type: 'button', class: 'btn btn-ancho' }, 'Guardar cantidad');
+  guardarBtn.addEventListener('click', () => { if (cantidad === it.quantity) { hj.cerrar(); return; } guardar({ cantidad }, guardarBtn); });
+  hj.poner([
+    h('div', { class: 'cantidad' },
+      h('button', { type: 'button', class: 'contador-btn', 'aria-label': 'Menos', onClick: () => fijar(cantidad - paso) }, '−'),
+      h('label', { class: 'cantidad-campo' }, campo, h('span', {}, it.unit)),
+      h('button', { type: 'button', class: 'contador-btn', 'aria-label': 'Más', onClick: () => fijar(cantidad + paso) }, '+')),
+    h('div', { class: 'porcentajes' }, ...[['Mitad', 0.5], ['¾', 0.75], ['Doble', 2]].map(([t, f]) =>
+      h('button', { type: 'button', class: 'chip chip-boton', onClick: () => fijar(it.quantity * f) }, t))),
+    resumen, guardarBtn, estado,
+    h('div', { class: 'acciones-lista' }, quitar)]);
+  pintar();
 }
 
 // ---------- Añadir: foto, voz y texto, para cualquier día ----------

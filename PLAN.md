@@ -767,6 +767,15 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
    - **Móvil:** `sugerirComidas` (`js/lib/sugerencias-comida.js`) puntúa cada una por las veces, el día de la semana y la cercanía a su hora habitual. Las comidas antiguas sin hora usan la hora típica de su tipo. No propone un tipo ya apuntado ese día, salvo el snack.
    - **Pantalla:** si alguna encaja de verdad, arriba de "Añadir comida" sale una tarjeta "¿Lo de siempre? · Desayuno", con los alimentos, el motivo ("Los jueves y viernes, sobre las 09:09 · 8 veces"), las kcal, "Apuntar" y "Es otra cosa". "Apuntar" va a revisar sin IA, con su tipo y la hora de ahora. El resto de "Lo de siempre" se ordena por lo que mejor encaja y muestra su motivo. Se recalcula al cambiar el día o la hora.
 
+19. **Cambiar o quitar un alimento de una comida ya guardada (4 de diciembre de 2026). DESARROLLADO.**
+   - Petición: entrar en un alimento de una comida registrada y cambiar la cantidad o quitar solo ese, sin borrar la comida entera.
+   - Cada alimento de la comida desplegada es tocable y abre una hoja con:
+     - la cantidad con "−" y "+", con un paso según la unidad;
+     - atajos "Mitad", "¾" y "Doble";
+     - las kcal y los macros recalculados al momento;
+     - "Guardar cantidad" y "Quitar este alimento".
+   - `editarAlimento` (`js/lib/nutrition.js`, pura) reescala los nutrientes con `scaleItem` o quita el alimento. Devuelve la comida sin totales: el servidor los recalcula al guardarla con el mismo id (`commit`, que hace upsert). Si era el único alimento, se borra la comida.
+
 ### Fallo del 24 de noviembre de 2026: sesión duplicada y progreso "perdido"
 - **Qué pasó:** al abrir Hoy, dos cargas a la vez (`hoy.load`) generaron dos sesiones del mismo día en el mismo minuto. Se empezó una y se registraron las series. Al volver a Hoy, el servidor devolvió la otra, vacía: `planToday` cogía la primera del archivo y una planificada sin hora de inicio se ordena antes que la empezada. Al pulsar "Empezar sesión", la app pasó a la vacía. Las series no se borraron: siguieron en la primera sesión, que después se descartó desde la revisión. Descartar solo la marca (`status: 'discarded'`); los datos siguen en Drive.
 - **Arreglo:**
