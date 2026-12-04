@@ -58,3 +58,20 @@ test('desglose de un nutriente con aportes que no vienen de las comidas', async 
   assert.deepEqual(perfilSolPorDefecto({ minutes: 45 }), { minutes: 45, skin: 'arms', midday: true, spf: false, lat: 40 });
   assert.ok(/análisis de sangre/.test(NOTAS_MICRO.vitDUg) && /sal/.test(NOTAS_MICRO.sodiumMg));
 });
+
+import { editarAlimento } from '../js/lib/nutrition.js';
+
+test('editarAlimento: cambia la cantidad reescalando, quita uno o avisa si no queda nada', () => {
+  const m = { id: 'm1', date: '2026-12-04', mealType: 'lunch', totals: { kcal: 999 }, items: [
+    { name: 'Cerveza', quantity: 3, unit: 'unidad', kcal: 150, proteinG: 1.5, carbsG: 12, fatG: 0 },
+    { name: 'Patatas bravas', quantity: 1, unit: 'ración', kcal: 380, proteinG: 4, carbsG: 40, fatG: 22 }] };
+  const a = editarAlimento(m, 0, { cantidad: 1 });
+  assert.equal(a.items[0].quantity, 1); assert.equal(a.items[0].kcal, 50); assert.equal(a.items[0].carbsG, 4);
+  assert.equal(a.totals, undefined, 'sin totales antiguos');
+  assert.equal(m.items[0].quantity, 3, 'no toca la original');
+  const b = editarAlimento(m, 1, { quitar: true });
+  assert.deepEqual(b.items.map((x) => x.name), ['Cerveza']);
+  assert.equal(b.id, 'm1');
+  assert.equal(editarAlimento({ items: [m.items[0]] }, 0, { quitar: true }), null);
+  assert.equal(editarAlimento(m, 5, { quitar: true }), null);
+});

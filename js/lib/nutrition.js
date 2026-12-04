@@ -214,3 +214,18 @@ export const REGIONES_SOL = [
   { lat: 37, etiqueta: 'Sur (Andalucía, Murcia, Baleares…)' },
   { lat: 28, etiqueta: 'Canarias' }
 ];
+
+/**
+ * Pura. Una comida ya guardada con un alimento cambiado: `cambio` = { cantidad } (los nutrientes se reescalan) o { quitar: true }.
+ * Devuelve el registro listo para volver a guardar (sin totales: los recalcula el servidor), o null si no queda ningún alimento.
+ */
+export function editarAlimento(comida, indice, cambio) {
+  const items = (comida.items || []).map((it) => Object.assign({}, it));
+  if (!(indice >= 0 && indice < items.length)) return null;
+  if (cambio && cambio.quitar) items.splice(indice, 1);
+  else if (cambio && cambio.cantidad > 0) items[indice] = scaleItem(items[indice], cambio.cantidad);
+  if (!items.length) return null;
+  const out = Object.assign({}, comida, { items });
+  delete out.totals;
+  return out;
+}
