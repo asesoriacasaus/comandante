@@ -21,7 +21,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
@@ -33,11 +33,28 @@ jobs:
           sed -i "s/const CACHE_NAME = '[^']*'/const CACHE_NAME = 'comandante-${GITHUB_SHA::8}'/" site/sw.js
           sed -i "s/export const BUILD = '[^']*'/export const BUILD = '${GITHUB_SHA}'/" site/js/version.js
           grep -h "CACHE_NAME =\|BUILD =" site/sw.js site/js/version.js
+      # Nombre distinto en cada intento: al relanzar un despliegue fallido no choca con el paquete del intento anterior.
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }}
+      # GitHub a veces tarda en registrar el paquete recién subido ("No artifacts named ... were found"): se espera un poco
+      # y, si la publicación falla, se reintenta sola una vez.
+      - name: Esperar a que GitHub registre el paquete
+        run: sleep 20
       - id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Esperar antes de reintentar
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   apps-script:
     needs: checks
