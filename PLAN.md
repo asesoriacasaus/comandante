@@ -798,6 +798,18 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
 - **Base de datos MySQL creada:** `u931461025_comandante` (usuario `u931461025_comandante`, `localhost:3306`). La contraseña la generó Hostinger y está **solo** en las variables de entorno de la app (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DATABASE_URL`). No está en el repositorio ni la ha visto nadie.
 - La API de Hostinger se usa con un token guardado como secreto de red del entorno de Claude (host `developers.hostinger.com`).
 
+### 18.1 bis Avance (5 de diciembre de 2026)
+- **Fase 1 hecha** (PR #31): servidor Node en `server/`. La lógica de los `.gs` corre sin cambios; las llamadas a Gemini se resuelven por reproducción y los datos van en MySQL con control de versiones. 256 pruebas en verde.
+- **Fase 2 hecha:** desplegado en `elcomandante.eu` desde `main` con el Git de Hostinger (Node 22, `express`, entrada `server/index.cjs`, script `build`):
+  - `/api/health` responde `{"ok":true,"db":"ok"}`: MySQL conectada y tablas `docs` y `kv` creadas;
+  - la web carga en unos 0,3 s;
+  - `/api` responde 503 hasta que exista la entrada con código.
+- **Lecciones:**
+  - Hostinger exige que el archivo de entrada llame a `listen()` sin condiciones (PR #32).
+  - Tras la fusión de la PR #32 el despliegue automático no se lanzó solo: se lanzó con `hosting_deploy`. Si vuelve a pasar, desplegar así.
+  - Tras desplegar, la app tarda unos segundos en reiniciarse: un 404 justo después no es un fallo.
+- **Siguiente (fase 3 del móvil y entrada):** buzón de correo del dominio para el código de entrada, entrada con código, activar `/api` y copia de datos.
+
 ### 18.2 Arquitectura de destino
 | Pieza | Hoy | Después |
 |---|---|---|
