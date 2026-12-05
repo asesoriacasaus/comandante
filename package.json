@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@simplewebauthn/server": "13.3.3",
     "mysql2": "^3.11.0"
   }
 }

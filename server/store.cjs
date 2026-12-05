@@ -10,6 +10,7 @@ function memoria() {
   const filas = new Map();   // `${user}|${path}` → { content, version }
   const caches = new Map();  // user → { clave: { v, exp } }
   const props = new Map();   // user → { clave: valor }
+  const sistema = new Map(); // `${kind}|${k}` → { v, exp }
   return {
     async cargar(user) {
       const docs = {}; const versiones = {};
@@ -27,6 +28,12 @@ function memoria() {
       }
       aplicarExtra(caches, props, user, extra);
     },
+    // Valores sueltos del sistema (acceso: llaves, sesiones, retos). `kind` separa tipos; `exp` en ms o null.
+    async setProp(user, k, v) { const pr = props.get(user) || {}; pr[k] = v; props.set(user, pr); },
+    async kvGet(kind, k) { const v = sistema.get(kind + '|' + k); return v && (!v.exp || v.exp > Date.now()) ? v.v : null; },
+    async kvSet(kind, k, v, exp = null) { sistema.set(kind + '|' + k, { v, exp }); },
+    async kvDel(kind, k) { sistema.delete(kind + '|' + k); },
+    async kvList(kind) { return [...sistema].filter(([key, v]) => key.startsWith(kind + '|') && (!v.exp || v.exp > Date.now())).map(([key, v]) => ({ k: key.slice(kind.length + 1), v: v.v })); },
     _filas: filas
   };
 }
@@ -89,6 +96,22 @@ function mysql(pool) {
       } catch (err) { await c.rollback().catch(() => {}); throw err; }
       finally { c.release(); }
     },
+    async kvGet(kind, k) {
+      await preparar();
+      const [r] = await pool.query("SELECT v, exp FROM kv WHERE user_id = 0 AND kind = ? AND k = ?", [kind, k]);
+      return r.length && (r[0].exp === null || Number(r[0].exp) > Date.now()) ? r[0].v : null;
+    },
+    async kvSet(kind, k, v, exp = null) {
+      await preparar();
+      await pool.query("INSERT INTO kv (user_id, kind, k, v, exp) VALUES (0, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v), exp = VALUES(exp)", [kind, k, v, exp]);
+    },
+    async kvDel(kind, k) { await preparar(); await pool.query("DELETE FROM kv WHERE user_id = 0 AND kind = ? AND k = ?", [kind, k]); },
+    async kvList(kind) {
+      await preparar();
+      const [r] = await pool.query("SELECT k, v FROM kv WHERE user_id = 0 AND kind = ? AND (exp IS NULL OR exp > ?)", [kind, Date.now()]);
+      return r.map((x) => ({ k: x.k, v: x.v }));
+    },
+    async setProp(user, k, v) { await preparar(); await pool.query("INSERT INTO kv (user_id, kind, k, v) VALUES (?, 'prop', ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [user, k, v]); },
     async limpiarCache() { await preparar(); await pool.query("DELETE FROM kv WHERE kind = 'cache' AND exp IS NOT NULL AND exp < ?", [Date.now()]); }
   };
 }

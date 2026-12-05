@@ -682,3 +682,10 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .alimento-resumen b { color: var(--tinta); font-size: 20px; }
 .alimento-resumen.late { animation: desplegar .25s ease both; }
 .hoja .btn-ancho + .estado + .acciones-lista, .hoja .estado + .acciones-lista { margin-top: 12px; }
+
+/* Entrada con Face ID */
+.acceso { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--fondo); animation: entrar .35s ease both; }
+.acceso-caja { width: 100%; max-width: 380px; display: grid; gap: 14px; text-align: center; }
+.acceso-caja h1 { margin: 0 0 6px; font-size: 34px; }
+.acceso-caja label { text-align: left; }
+.acceso-logo { width: 84px; height: 84px; margin: 0 auto; border-radius: 22px; box-shadow: var(--sombra); }

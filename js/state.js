@@ -18,7 +18,17 @@ function write(key, value) {
   }
 }
 
+/**
+ * ¿La app se sirve desde su propio servidor (elcomandante.eu)? Entonces habla con /api del mismo dominio y entra con
+ * Face ID: no hay URL ni token que configurar. `comandante.servidorPropio` = '1' lo fuerza (pruebas en local).
+ */
+export function servidorPropio(loc = globalThis.location) {
+  const host = (loc && loc.hostname) || '';
+  return host === 'elcomandante.eu' || host === 'www.elcomandante.eu' || read('comandante.servidorPropio') === '1';
+}
+
 export function getConfig() {
+  if (servidorPropio()) return { apiUrl: '/api', token: 'sesion', propio: true };
   return { apiUrl: read(KEYS.apiUrl), token: read(KEYS.token) };
 }
 

@@ -58,6 +58,11 @@ async function llamar(action, payload = {}, { timeoutMs } = {}) {
     if (timer) clearTimeout(timer);
   }
 
+  // Servidor propio: sin sesión de Face ID, se pide entrar (la pantalla de acceso se superpone y la llamada falla).
+  if (res.status === 401 && apiUrl === '/api') {
+    import('./lib/acceso.js').then((m) => m.mostrarAcceso()).catch(() => {});
+    throw new ApiError('AUTH', 'Entra con Face ID');
+  }
   let data;
   try {
     data = await res.json();
