@@ -808,7 +808,12 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Hostinger exige que el archivo de entrada llame a `listen()` sin condiciones (PR #32).
   - Tras la fusión de la PR #32 el despliegue automático no se lanzó solo: se lanzó con `hosting_deploy`. Si vuelve a pasar, desplegar así.
   - Tras desplegar, la app tarda unos segundos en reiniciarse: un 404 justo después no es un fallo.
-- **Siguiente (fase 3 del móvil y entrada):** buzón de correo del dominio para el código de entrada, entrada con código, activar `/api` y copia de datos.
+- **Fase 3 hecha** (PR #34): entrada con Face ID (passkeys, WebAuthn) en lugar de correo.
+  - El servidor escribe en sus registros un código de activación de un solo uso (48 h); con él se crea la primera llave y después se entra solo con Face ID.
+  - Sesión en cookie HttpOnly de 180 días; `/api` responde 401 sin sesión, así nadie gasta la cuota de Gemini.
+  - En Ajustes se guardan la clave de Gemini, los modelos y la persona en la base de datos; la clave nunca se devuelve.
+  - La CI instala dependencias (`npm ci`) antes de las pruebas. El despliegue automático tampoco se lanzó esta vez: se lanzó con `hosting_deploy`.
+- **Siguiente (fase 4):** botón en la app antigua para pasar los datos (`export.all` → `import.all`) con un código de traspaso de un solo uso.
 
 ### 18.2 Arquitectura de destino
 | Pieza | Hoy | Después |
