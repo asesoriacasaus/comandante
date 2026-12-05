@@ -109,6 +109,7 @@ export function render(el) {
     </section>`;
 
   const cfg = getConfig();
+  if (cfg.propio) ajustesServidorPropio(el);
   const urlInput = el.querySelector('#api-url');
   const tokenInput = el.querySelector('#api-token');
   const estado = el.querySelector('#estado');
@@ -251,10 +252,58 @@ export function render(el) {
     catch (err) { console.error(err); mostrarM(err.message, 'error'); }
   });
 
-  el.querySelector('#btn-salir').addEventListener('click', () => {
+  el.querySelector('#btn-salir').addEventListener('click', async () => {
+    if (cfg.propio) { try { const m = await import('../lib/acceso.js'); await m.salir(); } catch (_) { /* nada */ } limpiarCache(); location.reload(); return; }
     clearConfig();
     limpiarCache();
     urlInput.value = ''; tokenInput.value = '';
     mostrar('Sesión cerrada en este dispositivo', 'ok');
   });
+}
+
+/**
+ * Servidor propio (elcomandante.eu): en lugar de URL y token, el acceso con Face ID y los ajustes del servidor que antes
+ * estaban en las Propiedades del script de Apps Script (clave y modelos de Gemini, persona). La clave nunca se muestra.
+ */
+function ajustesServidorPropio(el) {
+  const form = el.querySelector('#form-conexion');
+  el.querySelector('h2').textContent = 'Acceso y servidor';
+  const nota = [...el.querySelectorAll('.nota')].find((n) => /token se guarda/.test(n.textContent));
+  if (nota) nota.textContent = 'Entras con Face ID. Tus datos y la clave de Gemini se guardan en tu servidor (elcomandante.eu), nunca en el móvil.';
+  const estado = h('p', { class: 'estado', role: 'status', 'aria-live': 'polite' });
+  const ok = (m) => { estado.className = 'estado ok'; estado.textContent = m; };
+  const mal = (m) => { estado.className = 'estado error'; estado.textContent = m; };
+  const clave = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Pega aquí la clave de Gemini' });
+  const campos = { GEMINI_MODEL_FAST: h('input', { autocomplete: 'off' }), GEMINI_MODEL_SMART: h('input', { autocomplete: 'off' }), GEMINI_MODEL_CLIP: h('input', { autocomplete: 'off', placeholder: 'Opcional' }) };
+  const persona = h('textarea', { rows: 4, placeholder: 'Opcional: la personalidad del entrenador' });
+  const estadoClave = h('p', { class: 'nota' }, 'Comprobando…');
+  const pintar = (d) => {
+    estadoClave.textContent = d.claveGemini ? 'Clave de Gemini guardada en el servidor ✓' : 'Falta la clave de Gemini: sin ella la IA no funciona.';
+    Object.keys(campos).forEach((k) => { campos[k].value = d[k] || ''; });
+    persona.value = d.PERSONA_PROMPT || '';
+  };
+  const pedir = (cuerpo) => fetch('/api/servidor', cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => r.json()).then((d) => { if (!d.ok) throw new Error((d.error && d.error.message) || 'Error'); return d; });
+  pedir().then(pintar).catch((e) => { estadoClave.textContent = e.message; });
+  const guardar = h('button', { type: 'submit', class: 'btn' }, 'Guardar');
+  const probar = h('button', { type: 'button', class: 'btn btn-sec' }, 'Probar IA');
+  const otro = h('button', { type: 'button', class: 'btn btn-sec' }, 'Añadir este dispositivo con Face ID');
+  // Los campos de URL y token quedan ocultos (el resto de Ajustes sigue contando con ellos).
+  [...form.children].forEach((n) => { n.hidden = true; });
+  form.append(
+    h('label', {}, 'Clave de Gemini', clave), estadoClave,
+    h('label', {}, 'Modelo rápido', campos.GEMINI_MODEL_FAST), h('label', {}, 'Modelo potente', campos.GEMINI_MODEL_SMART), h('label', {}, 'Modelo para el dictado', campos.GEMINI_MODEL_CLIP),
+    h('label', {}, 'Personalidad del entrenador', persona),
+    h('div', { class: 'acciones' }, guardar, probar, otro), estado);
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const cuerpo = { PERSONA_PROMPT: persona.value };
+    Object.keys(campos).forEach((k) => { cuerpo[k] = campos[k].value; });
+    if (clave.value.trim()) cuerpo.GEMINI_API_KEY = clave.value.trim();
+    try { pintar(await pedir(cuerpo)); clave.value = ''; ok('Guardado en el servidor'); } catch (e) { mal(e.message); }
+  }, true);
+  probar.addEventListener('click', async () => { estado.className = 'estado'; estado.textContent = 'Probando la IA…';
+    try { const d = await call('ping.ai', {}, { timeoutMs: 60000 }); ok('IA correcta (' + d.model + ', ' + d.ms + ' ms)'); } catch (e) { mal(e.message); } });
+  otro.addEventListener('click', async () => { estado.className = 'estado'; estado.textContent = 'Mira al dispositivo…';
+    try { const m = await import('../lib/acceso.js'); await m.registrar(null, 'Otro dispositivo'); ok('Dispositivo añadido'); } catch (e) { mal(e.message); } });
 }

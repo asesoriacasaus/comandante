@@ -52,6 +52,7 @@ const SHELL = [
   './js/lib/alternativas.js',
   './js/lib/medidas-dictado.js',
   './js/lib/sugerencias-comida.js',
+  './js/lib/acceso.js',
   './js/views/cambiar.js',
   './js/lib/ediciones.js',
   './js/views/progreso.js',
@@ -90,6 +91,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api')) return;   // servidor propio: la API y el acceso nunca se guardan en caché
 
   event.respondWith(
     caches.match(req).then((cached) => {

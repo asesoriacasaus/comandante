@@ -1,14 +1,19 @@
 // Servidor de Comandante en Hostinger: la PWA y la API en el mismo dominio (elcomandante.eu).
-// Fase 1: sirve la app y /api/health. La API de datos queda cerrada hasta que exista la entrada con código por correo:
-// así nadie puede usar la cuota de Gemini ni leer datos mientras tanto (ver PLAN.md, sección 18).
+// La API de datos solo responde con la sesión abierta con Face ID (server/auth.cjs): sin ella nadie puede leer datos
+// ni gastar la cuota de Gemini (ver PLAN.md, sección 18).
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { memoria, mysql } = require('./store.cjs');
 const { atender } = require('./api.cjs');
+const { crearAcceso } = require('./auth.cjs');
 
-const API_ACTIVA = false;   // se activa en la fase de la entrada con código
+const RP_ID = process.env.COMANDANTE_RPID || 'elcomandante.eu';
+const ORIGEN = process.env.COMANDANTE_ORIGEN || 'https://elcomandante.eu';
+// Ajustes del servidor que antes vivían en las Propiedades del script de Apps Script. Se guardan en la base de datos.
+const AJUSTES_SERVIDOR = ['GEMINI_API_KEY', 'GEMINI_MODEL_FAST', 'GEMINI_MODEL_SMART', 'GEMINI_MODEL_CLIP', 'PERSONA_PROMPT'];
+let acceso = null;
 const PUBLICO = path.join(__dirname, 'public');
 const VERSION = (() => { try { return fs.readFileSync(path.join(PUBLICO, 'BUILD'), 'utf8').trim(); } catch (_) { return 'dev'; } })();
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
@@ -26,6 +31,12 @@ async function almacen() {
   await store.preparar();
   return store;
 }
+async function accesos() {
+  if (acceso) return acceso;
+  acceso = crearAcceso({ store: await almacen(), rpID: RP_ID, origen: ORIGEN });
+  return acceso;
+}
+const ip = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
 function enviar(res, status, cuerpo, cabeceras = {}) {
   res.writeHead(status, Object.assign({}, SEGURIDAD, cabeceras));
@@ -59,16 +70,21 @@ function leerCuerpo(req, max = 7 * 1024 * 1024) {
 const servidor = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
+    if (req.headers.host && /^www\./i.test(req.headers.host)) return enviar(res, 301, '', { Location: ORIGEN + req.url });
     if (url.pathname === '/api/health') {
       let db = 'sin configurar';
       try { const s = await almacen(); db = s.tipo === 'mysql' ? 'ok' : 'memoria'; } catch (err) { db = 'error'; console.error('db', err && err.code); }
-      return json(res, 200, { ok: true, version: VERSION, db, api: API_ACTIVA ? 'activa' : 'pendiente de la entrada con código' });
+      return json(res, 200, { ok: true, version: VERSION, db });
     }
+    if (url.pathname.startsWith('/api/acceso/')) return rutasAcceso(req, res, url.pathname.slice('/api/acceso/'.length));
+    if (url.pathname === '/api/servidor') return rutasServidor(req, res);
     if (url.pathname === '/api') {
       if (req.method !== 'POST') return json(res, 405, { ok: false, error: { code: 'VALIDATION', message: 'Usa POST' } });
-      if (!API_ACTIVA) return json(res, 503, { ok: false, error: { code: 'NOT_READY', message: 'El servidor nuevo aún no está activado' } });
+      const s = await (await accesos()).sesion(req);
+      if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra con Face ID' } });
       const sobre = JSON.parse(await leerCuerpo(req));
-      const { respuesta } = await atender({ store: await almacen(), user: 1, envelope: sobre, props: process.env });
+      const props = Object.fromEntries(AJUSTES_SERVIDOR.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+      const { respuesta } = await atender({ store: await almacen(), user: s.user, envelope: sobre, props });
       return json(res, 200, respuesta);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return enviar(res, 405, 'Método no permitido');
@@ -80,6 +96,45 @@ const servidor = http.createServer(async (req, res) => {
 });
 
 // Hostinger arranca este archivo directamente y exige que llame a listen() sin condiciones.
+async function rutasAcceso(req, res, ruta) {
+  const a = await accesos();
+  try {
+    if (ruta === 'estado' && req.method === 'GET') return json(res, 200, Object.assign({ ok: true }, await a.estado(req)));
+    if (req.method !== 'POST') return json(res, 405, { ok: false, error: { code: 'VALIDATION', message: 'Usa POST' } });
+    const cuerpo = JSON.parse((await leerCuerpo(req, 64 * 1024)) || '{}');
+    if (ruta === 'registro/opciones') return json(res, 200, { ok: true, opciones: await a.opcionesRegistro(req, cuerpo, ip(req)) });
+    if (ruta === 'registro/verificar') return json(res, 200, await a.verificarRegistro(req, res, cuerpo));
+    if (ruta === 'entrada/opciones') return json(res, 200, { ok: true, opciones: await a.opcionesEntrada() });
+    if (ruta === 'entrada/verificar') return json(res, 200, await a.verificarEntrada(req, res, cuerpo));
+    if (ruta === 'salir') return json(res, 200, await a.salir(req, res));
+    return json(res, 404, { ok: false, error: { code: 'VALIDATION', message: 'Ruta desconocida' } });
+  } catch (err) {
+    if (err && err.status) return json(res, err.status, { ok: false, error: { code: err.code, message: err.message } });
+    throw err;
+  }
+}
+
+/** Ajustes del servidor (clave y modelos de Gemini, persona). Con sesión. La clave nunca se devuelve. */
+async function rutasServidor(req, res) {
+  const s = await (await accesos()).sesion(req);
+  if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra con Face ID' } });
+  const store = await almacen();
+  if (req.method === 'POST') {
+    const cambios = JSON.parse((await leerCuerpo(req, 64 * 1024)) || '{}');
+    for (const k of AJUSTES_SERVIDOR) {
+      if (typeof cambios[k] === 'string' && cambios[k].trim()) await store.setProp(s.user, k, cambios[k].trim().slice(0, 20000));
+    }
+  }
+  const p = (await store.cargar(s.user)).props;
+  const valor = (k) => p[k] || process.env[k] || '';
+  return json(res, 200, { ok: true, claveGemini: !!valor('GEMINI_API_KEY'), GEMINI_MODEL_FAST: valor('GEMINI_MODEL_FAST'),
+    GEMINI_MODEL_SMART: valor('GEMINI_MODEL_SMART'), GEMINI_MODEL_CLIP: valor('GEMINI_MODEL_CLIP'), PERSONA_PROMPT: valor('PERSONA_PROMPT') });
+}
+
 const PUERTO = Number(process.env.PORT) || 3000;
-servidor.listen(PUERTO, () => console.log('Comandante escuchando en ' + PUERTO + ' · ' + VERSION));
+servidor.listen(PUERTO, () => {
+  console.log('Comandante escuchando en ' + PUERTO + ' · ' + VERSION);
+  // Primera vez (sin ninguna llave): código de activación de un solo uso en el registro del servidor.
+  accesos().then((a) => a.prepararCodigo()).catch((err) => console.error('acceso', err && (err.code || err.message)));
+});
 module.exports = { servidor };

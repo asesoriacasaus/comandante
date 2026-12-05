@@ -110,6 +110,8 @@ document.querySelectorAll('.tabs a').forEach((a) => a.addEventListener('click', 
   if (a.getAttribute('aria-current') === 'page' && location.hash === a.getAttribute('href')) window.scrollTo({ top: 0, behavior: 'smooth' });
 }));
 render();
+// Servidor propio (elcomandante.eu): si no hay sesión, se pide entrar con Face ID antes de nada.
+if (getConfig().propio) import('./lib/acceso.js').then((m) => m.mostrarAcceso()).catch(() => {});
 
 // Despierta al servidor nada más abrir la app: la primera llamada de verdad no paga el arranque en frío.
 if (getConfig().apiUrl) call('ping', {}, { silent: true, timeoutMs: 30000 }).catch(() => {});
