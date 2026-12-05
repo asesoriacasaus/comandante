@@ -785,3 +785,73 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Pruebas en `tests/sesion-hoy.test.cjs` y `test_pure_sesion_de_hoy`.
 - **Recuperación (Diario > "Revisar y recuperar"):** `sessions.recoverable` lista las sesiones descartadas con series de los últimos 14 días, con la guardada ese día y una propuesta (`suggestRecovery_`: por ejercicio, las series de la guardada que sobran respecto a la descartada, las últimas). `session.recover` (bajo un solo lock) devuelve la descartada a "hecha" con todas sus series más las marcadas (`recovered: true`), recalcula descansos y métricas, y pasa la guardada a descartada (`replacedBy`). No se borra nada. El aviso se puede ocultar (solo en ese móvil). Para el 24 de noviembre el usuario confirmó: 5 series de press inclinado (la 5.ª solo estaba en la metida a mano), y después del fallo solo 1 serie de press francés y las 4 de extensión en polea; es justo la propuesta automática.
 - **Riesgo latente anotado (sin arreglar):** `readJson_`, al no encontrar algo en la caché, lee Drive y rellena la caché fuera del lock. Un lector lento podría volver a poner contenido antiguo justo después de una escritura, y la siguiente escritura con lock lo guardaría. No es la causa de este fallo. Revisar.
+
+## 18. Migración a Hostinger con dominio propio (decidido el 5 de diciembre de 2026)
+
+**Decisión del usuario:** "hacerlo bien, de la forma más profesional", **priorizando usabilidad y velocidad** antes que la carga de trabajo, y que Claude configure Hostinger por su API. Se migra el servidor de Apps Script + Drive a **su plan Business de Hostinger** (ya pagado), con la app en **elcomandante.eu**. Primero se planteó Supabase; se descartó al ver que el plan ya incluye aplicaciones Node.js, MySQL en el mismo servidor y despliegue automático desde GitHub: un solo proveedor, un solo dominio, sin cuentas ni costes nuevos y sin la pausa por inactividad del plan gratuito de Supabase.
+
+**Motivo:** cada petición a Apps Script tarda de 2 a 10 s (arranque en frío y lecturas de Drive). Un servidor Node.js con la base de datos en la misma máquina responde en milisegundos.
+
+### 18.1 Estado en Hostinger (configurado por la API el 5 de diciembre de 2026)
+- Dominio `elcomandante.eu` en la cuenta, activo hasta el 5 de diciembre de 2027. Su DNS ya apunta a la CDN de Hostinger.
+- Web `elcomandante.eu` de tipo *headless* (vacía) en el plan `hostinger_business_v3`, usuario de alojamiento `u931461025`.
+- **Base de datos MySQL creada:** `u931461025_comandante` (usuario `u931461025_comandante`, `localhost:3306`). La contraseña la generó Hostinger y está **solo** en las variables de entorno de la app (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DATABASE_URL`). No está en el repositorio ni la ha visto nadie.
+- La API de Hostinger se usa con un token guardado como secreto de red del entorno de Claude (host `developers.hostinger.com`).
+
+### 18.2 Arquitectura de destino
+| Pieza | Hoy | Después |
+|---|---|---|
+| Web (PWA) y API | GitHub Pages + Apps Script (otro dominio) | **Una sola app Node.js en `elcomandante.eu`**: sirve los archivos de la PWA y la API en `/api` en el mismo origen (sin CORS y con una CSP más sencilla) |
+| API | `doPost` y router `handlers` | El **mismo router, las mismas acciones y la misma forma de las peticiones** dentro del servidor Node (Express o Hono) |
+| Datos | JSON en Drive por meses | MySQL en el mismo servidor. Fase 1: tabla `docs` (`user_id`, `path`, `content` JSON), una fila por "archivo" de hoy |
+| Acceso | URL + `APP_TOKEN` en Ajustes | **Entrar con el correo y un código de 6 cifras**, escrito en la propia app (no un enlace, que abriría Safari y no la app del icono). Sesión con cookie `HttpOnly` del mismo dominio |
+| Correos (código de entrada, balance del domingo, recordatorio) | `MailApp` | Buzón de Hostinger del dominio, por ejemplo `hola@elcomandante.eu`, enviado por SMTP. Con SPF, DKIM y DMARC en el DNS para que no acaben en spam |
+| Tareas programadas | Activadores de Apps Script | Tareas cron de Hostinger que llaman a `/api/cron/...` con un secreto |
+| IA | Gemini desde Apps Script | Gemini desde el servidor Node (`fetch`). La clave, en las variables de entorno de Hostinger |
+| Despliegue | Actions → Pages + clasp | **Git de Hostinger:** cada push a una rama de producción construye y publica sola (`hosting_deploy`, `type: nodejs`). Las pruebas siguen en GitHub Actions antes de fusionar |
+| Proyecto N | — | Proyecto aparte (otra sociedad); no comparte base de datos |
+
+### 18.3 Principio: cambiar dónde corre y dónde guarda, no la lógica
+- Los `.gs` siguen siendo la única fuente de la lógica. Un paso de construcción los junta en un módulo para Node, igual que hoy los carga `tests/apps-script.test.cjs`, y las pruebas actuales siguen cubriendo la lógica.
+- El móvil solo cambia el transporte (`/api` del mismo dominio en lugar de la URL de Apps Script). Volver atrás es apuntar otra vez a Apps Script.
+- Las tablas normalizadas, después.
+
+### 18.4 Sustitutos de lo propio de Apps Script
+| Apps Script | Sustituto | Nota |
+|---|---|---|
+| `DriveApp`, `readJson_` / `writeFile_` | `select` / `insert … on duplicate key update` en `docs` por `(user_id, path)` | Se conservan las rutas de hoy como clave |
+| `LockService` (`withLock_`) | **Transacción de MySQL con `select … for update`** o `GET_LOCK('u:<id>')` | Imprescindible para `mutateSession_` y para "una sola sesión de hoy" |
+| `CacheService` | Se elimina (MySQL local ya es rápido); se mantiene la caché del móvil | — |
+| `PropertiesService` | Variables de entorno de la app Node (`GEMINI_API_KEY`, `GEMINI_MODEL_*`, `PERSONA_PROMPT`) y una fila de `docs` para `AI_USO` | `APP_TOKEN` desaparece |
+| `UrlFetchApp` | `fetch` | — |
+| `Utilities.formatDate` con zona | `Intl.DateTimeFormat` con `Europe/Madrid` | Prueba nueva cerca de la medianoche de Madrid |
+| `Utilities` gzip/base64/digest | `zlib`, `Buffer`, `crypto` | — |
+| `ScriptApp` (activadores) | Cron de Hostinger | — |
+| `MailApp` | SMTP del buzón de Hostinger (`nodemailer`) | — |
+
+### 18.5 El móvil
+- Pantalla de entrada: correo → código de 6 cifras → dentro. Sustituye a "URL y token".
+- CSP: `connect-src 'self'` (mismo dominio).
+- Al pasar a `elcomandante.eu`, el iPhone lo trata como **otra app**: se pierden el almacenamiento local, las colas sin enviar, la caché y el icono. El cambio se hace **una sola vez**, con la entrada por correo y después de comprobar que no queda nada pendiente de enviar. Ya comprobado: no hay rutas fijas a `/comandante/`.
+- GitHub Pages sigue publicando la versión actual hasta el cambio. Después redirige o se retira.
+
+### 18.6 Fases
+| Fase | Qué | Quién | Reversible |
+|---|---|---|---|
+| 0 | Dominio comprado, token de la API, base de datos creada | Hecho | — |
+| 1 | Servidor Node: estáticos, `/api` con el router, capa `docs` en MySQL con bloqueo, entrada con código, envío de correo; construcción de los `.gs` para Node; pruebas (las actuales + medianoche + concurrencia) | Claude | Sí |
+| 2 | Primer despliegue en `elcomandante.eu` desde una rama de producción (Git de Hostinger) y comprobación de `/api/health`, sin datos reales | Claude (el usuario conecta GitHub en hPanel una vez) | Sí |
+| 3 | **Copia de datos:** una función de un solo uso en Apps Script lee cada JSON de `ComandanteData` y lo envía a `/api/import` con un secreto. Se comparan recuentos. Durante la copia no se registra nada | Claude prepara; el usuario la ejecuta | Sí: Drive no se toca |
+| 4 | **Cambio:** el usuario instala el icono de `elcomandante.eu` y entra con su correo | Usuario | Sí: Apps Script sigue |
+| 5 | Correos y cron en Hostinger (buzón, SPF, DKIM y DMARC) | Claude | Sí |
+| 6 | Dos semanas sin incidencias: se retiran Apps Script y GitHub Pages. Drive queda como copia | Usuario decide | — |
+
+### 18.7 Comprobaciones antes de la fase 4
+- **Límites del plan Business para Node.js** (memoria, procesos, tamaño de la petición): comprobarlos con `meal.process` con 3 fotos y un clip de 75 s.
+- **Copias de seguridad:** las automáticas de Hostinger más una exportación semanal de `docs` a un archivo.
+- **Seguridad:** límite de intentos del código de entrada, cookies `Secure` y `SameSite=Strict`, y cabeceras de seguridad.
+
+### 18.8 Lo que hace falta del usuario
+- **Conectar GitHub en hPanel** (Git), para el despliegue automático. Una vez.
+- **Poner `GEMINI_API_KEY`** en las variables de entorno de la app en hPanel (o en un formulario seguro). Nunca en el chat.
+- **Crear el buzón** `hola@elcomandante.eu` (o el nombre que elija) cuando lleguemos a los correos.
