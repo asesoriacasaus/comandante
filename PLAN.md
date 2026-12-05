@@ -785,3 +785,71 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Pruebas en `tests/sesion-hoy.test.cjs` y `test_pure_sesion_de_hoy`.
 - **Recuperación (Diario > "Revisar y recuperar"):** `sessions.recoverable` lista las sesiones descartadas con series de los últimos 14 días, con la guardada ese día y una propuesta (`suggestRecovery_`: por ejercicio, las series de la guardada que sobran respecto a la descartada, las últimas). `session.recover` (bajo un solo lock) devuelve la descartada a "hecha" con todas sus series más las marcadas (`recovered: true`), recalcula descansos y métricas, y pasa la guardada a descartada (`replacedBy`). No se borra nada. El aviso se puede ocultar (solo en ese móvil). Para el 24 de noviembre el usuario confirmó: 5 series de press inclinado (la 5.ª solo estaba en la metida a mano), y después del fallo solo 1 serie de press francés y las 4 de extensión en polea; es justo la propuesta automática.
 - **Riesgo latente anotado (sin arreglar):** `readJson_`, al no encontrar algo en la caché, lee Drive y rellena la caché fuera del lock. Un lector lento podría volver a poner contenido antiguo justo después de una escritura, y la siguiente escritura con lock lo guardaría. No es la causa de este fallo. Revisar.
+
+## 18. Migración a Supabase y dominio propio (decidido el 5 de diciembre de 2026)
+
+**Decisión del usuario:** "hacerlo bien, de la forma más profesional". Se migra el servidor de Apps Script + Drive a **Supabase** (Postgres en la UE) y la app pasa a **elcomandante.eu** (dominio comprado en Hostinger; Hostinger solo gestiona el dominio y su DNS). Se descartó el asistente "Headless" de Hostinger: crea una web nueva en Node.js con WordPress o PocketBase, no publica esta PWA, y su inicio de sesión no funciona desde una sesión en la nube.
+
+**Motivo:** cada petición a Apps Script tarda de 2 a 10 s (arranque en frío y lecturas de Drive). Postgres responde en milisegundos. Además se gana inicio de sesión con el correo (sin URL ni token) y una base de datos de verdad.
+
+### 18.1 Arquitectura de destino
+| Pieza | Hoy | Después |
+|---|---|---|
+| Web (PWA) | GitHub Pages, `asesoriacasaus.github.io/comandante/` | GitHub Pages con dominio propio: `elcomandante.eu` (DNS en Hostinger) |
+| API | Apps Script Web App (`doPost`, router `handlers`) | Una **Edge Function** de Supabase (`api`) con el **mismo router, las mismas acciones y la misma forma de las peticiones** |
+| Datos | JSON en Drive (`ComandanteData`), por meses | Postgres en Frankfurt (`eu-central-1`). Fase 1: tabla `docs` (una fila por "archivo" de hoy: `user_id`, `path`, `content jsonb`) |
+| Acceso | URL + `APP_TOKEN` pegados en Ajustes | **Supabase Auth** con **código por correo** (OTP de 6 cifras escrito en la app; no enlace mágico, porque abriría Safari y no la app del icono) |
+| IA | Gemini desde Apps Script (`UrlFetchApp`) | Gemini desde la Edge Function (`fetch`). La clave, en los secretos de la función, nunca en el móvil |
+| Correos (balance del domingo y recordatorio) | `MailApp` + activadores de Apps Script | Por defecto, **se quedan en Apps Script** en la fase 1, leyendo de Supabase. Más adelante, un servicio de correo transaccional con remitente `@elcomandante.eu` (registros SPF y DKIM en el DNS) y `pg_cron` |
+| Proyecto N | — | **Proyecto de Supabase aparte** (otra sociedad, otras condiciones legales). No comparte base de datos con Comandante |
+
+### 18.2 Principio: cambiar dónde corre y dónde guarda, no la lógica
+- Los `.gs` siguen siendo la única fuente de la lógica. Un script de construcción los junta en un módulo para Deno, igual que hoy los carga `tests/apps-script.test.cjs`, así que las 248 pruebas siguen cubriendo la misma lógica.
+- `api.js` del móvil solo cambia el transporte: mismas acciones y mismas respuestas. **Volver atrás es apuntar otra vez a Apps Script.**
+- Las tablas normalizadas (sesiones, series, comidas…) se hacen después, con calma, cuando todo funcione en Postgres.
+
+### 18.3 Sustitutos de lo propio de Apps Script (capa de adaptación)
+| Apps Script | Sustituto | Nota |
+|---|---|---|
+| `DriveApp`, `readJson_` / `writeFile_` | `select` / `upsert` sobre `docs` por `(user_id, path)` | Las rutas de hoy (`sessions/2026-12.json`…) se conservan como clave |
+| `LockService` (`withLock_`) | **Transacción de Postgres con bloqueo de fila** (`select … for update` o un bloqueo consultivo por usuario) | Imprescindible: `mutateSession_` y la comprobación de "una sola sesión de hoy" necesitan leer, comprobar y escribir de forma atómica. Las instancias de la función corren a la vez: un bloqueo en memoria no sirve |
+| `CacheService` | Se elimina | Postgres ya es rápido. La caché del móvil (SWR) se mantiene |
+| `PropertiesService` (`GEMINI_API_KEY`, `GEMINI_MODEL_*`, `PERSONA_PROMPT`, `AI_USO`) | Secretos de la función. `AI_USO` pasa a una fila de `docs` | `APP_TOKEN` desaparece: lo sustituye el inicio de sesión |
+| `UrlFetchApp` | `fetch` | — |
+| `Utilities.formatDate(fecha, zona, …)` | `Intl.DateTimeFormat` con `timeZone: 'Europe/Madrid'` | **Prueba nueva cerca de la medianoche de Madrid:** el banco de pruebas actual formatea en UTC y ocultaría errores de cambio de día (como el de la sesión duplicada) |
+| `Utilities.gzip`, `base64`, `computeDigest` | `CompressionStream`, `btoa`/`atob`, `crypto.subtle.digest` | gzip solo lo usaba la caché: probablemente desaparece |
+| `ScriptApp` (activadores) | `pg_cron` + llamada HTTP a la función | Fase 1: los activadores siguen en Apps Script |
+| `MailApp` | Ver 18.1 | — |
+
+### 18.4 El móvil (antes de escribir código)
+- **CSP de `index.html`:** añadir el dominio del proyecto de Supabase a `connect-src`. `script-src 'self'` bloquea cargar `supabase-js` desde un CDN: usar `fetch` directo contra Auth y la función, o copiar la librería al repositorio y añadirla a `sw.js`.
+- **Sesión:** guardar el *refresh token* y renovarlo antes de que caduque; si no, la app cerraría la sesión sin avisar.
+- **Clave pública (*publishable key*):** está hecha para ser pública, pero por la regla del proyecto (nada de claves en el repositorio público) se inyecta al desplegar desde una variable de GitHub, igual que `BUILD`.
+- **Pantalla de entrada:** correo → código de 6 cifras → dentro. Sustituye a "URL y token" en Ajustes.
+
+### 18.5 Cambio de dominio = origen nuevo
+Al pasar a `elcomandante.eu`, el iPhone lo trata como **otra app**: se pierden el almacenamiento local, las colas de clips y ediciones sin enviar (IndexedDB), la caché del service worker y el icono. Por eso:
+- El cambio de dominio se hace **una sola vez, junto con el inicio de sesión nuevo**, para que el usuario solo tenga que reconfigurar una vez.
+- Antes del cambio, el usuario comprueba que no queda nada pendiente de enviar.
+- Ya comprobado: no hay rutas fijas a `/comandante/` (todo es relativo). Hay que probar la construcción servida desde la raíz `/`.
+- La dirección antigua de GitHub Pages redirige sola al dominio propio.
+
+### 18.6 Fases
+| Fase | Qué | Quién | Se puede volver atrás |
+|---|---|---|---|
+| 0 | Comprar `elcomandante.eu`; crear la cuenta y el proyecto de Supabase en **Frankfurt**; crear un *access token* de Supabase | Usuario | — |
+| 1 | Esquema `docs` con RLS (cada fila solo la ve su `user_id`), función `api` con la capa de 18.3, construcción de los `.gs` para Deno, pruebas (las de ahora + la de medianoche + concurrencia del bloqueo) | Claude | Sí: nada cambia para el usuario |
+| 2 | **Copia de datos:** una función de un solo uso en Apps Script lee cada JSON de `ComandanteData` y lo sube a `docs` (la clave de servicio, en Propiedades del script). Se comparan recuentos por archivo. Durante la copia no se registra nada | Claude prepara; el usuario la ejecuta en el editor | Sí: Drive no se toca |
+| 3 | Móvil: pantalla de entrada con código, transporte a Supabase, CSP, renovación de sesión. Mientras tanto, Apps Script sigue funcionando | Claude | Sí: un ajuste vuelve a Apps Script |
+| 4 | **Cambio de dominio y de servidor a la vez:** DNS de `elcomandante.eu` a GitHub Pages, dominio en Settings > Pages, HTTPS. El usuario instala el icono nuevo y entra con su correo | Usuario (DNS) + Claude | Sí: el DNS se puede revertir |
+| 5 | Correos: siguen en Apps Script leyendo de Supabase, o pasan a `pg_cron` + correo con remitente propio | Claude | Sí |
+| 6 | Dos semanas sin incidencias: Apps Script queda solo para los correos (si siguen ahí); se archiva el resto. Drive se conserva como copia | Usuario decide | — |
+
+### 18.7 Comprobaciones antes de la fase 3
+- **Límites de las Edge Functions:** tamaño de la petición y tiempo máximo frente a las llamadas más pesadas (`meal.process` con 3 fotos, un clip de 75 s y `plan.today` con IA). Si no caben, subir fotos y audio a Supabase Storage y pasar la ruta.
+- **Plan gratuito:** se pausa tras una semana sin actividad. Comprobar si una tarea programada cuenta como actividad; si no, una semana sin abrir la app pararía el correo del domingo. Alternativa: plan de pago (unos 25 $ al mes) cuando haga falta.
+- **Despliegue:** un trabajo nuevo en `deploy.yml` para las migraciones y la función, con el *access token* como secreto del entorno `production` (se mantiene la aprobación). El trabajo de Apps Script sigue mientras se use.
+
+### 18.8 Acceso que necesitará Claude (se pide cuando haga falta, nunca en el chat)
+- Red del entorno `comandante`: `api.supabase.com` y el dominio del proyecto (`<ref>.supabase.co`), con una tarjeta de aprobación.
+- El *access token* de Supabase, con el formulario seguro de credenciales.
