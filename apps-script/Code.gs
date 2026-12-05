@@ -62,6 +62,7 @@ function doPost(e) {
     'weekly.review': () => weeklyReview(payload),
     'export.all': () => exportAll(),
     'import.all': () => importAll(payload),
+    'servidor.pasarAjustes': () => pasarAjustes(payload),
     'run.extract': () => runExtract(payload),
     'run.delete': () => runDelete(payload),
     'meal.process': () => mealProcess(payload),

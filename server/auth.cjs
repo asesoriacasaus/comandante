@@ -18,9 +18,8 @@ function crearAcceso({ store, rpID, origen, rpName = 'Comandante', log = console
 
   async function llaves() { return (await store.kvList('llave')).map((x) => JSON.parse(x.v)); }
 
-  /** Si no hay ninguna llave ni código vigente, crea un código y lo escribe en el registro del servidor. */
+  /** Si no hay código vigente, crea uno y lo escribe en el registro del servidor (lo ve solo el dueño en Hostinger). */
   async function prepararCodigo() {
-    if ((await llaves()).length) return null;
     if (await store.kvGet('auth', 'codigo')) return null;
     const codigo = crypto.randomInt(0, 1e8).toString().padStart(8, '0').replace(/^(\d{4})(\d{4})$/, '$1-$2');
     await store.kvSet('auth', 'codigo', hash(codigo), ahora() + CODIGO_MS);
@@ -47,6 +46,30 @@ function crearAcceso({ store, rpID, origen, rpName = 'Comandante', log = console
     r.n++; if (r.n >= 5) { r.hasta = ahora() + 15 * 60 * 1000; r.n = 0; }
     intentos.set(ip, r);
     return true;
+  }
+
+  /** ¿Es el código de activación (o el de traspaso, si `traspaso`)? Con límite de intentos por IP. */
+  async function comprobarCodigo(codigo, ip, { traspaso = false } = {}) {
+    if (!limitar(ip)) throw { status: 429, code: 'LOCKED', message: 'Demasiados intentos. Espera 15 minutos.' };
+    const h = codigo ? hash(String(codigo).trim()) : '';
+    const validos = [await store.kvGet('auth', 'codigo')];
+    if (traspaso) validos.push(await store.kvGet('auth', 'traspaso'));
+    if (!h || !validos.filter(Boolean).includes(h)) throw { status: 401, code: 'AUTH', message: 'Código incorrecto o caducado' };
+  }
+
+  /** Entrada sin Face ID: el código de activación abre la sesión y deja de servir. */
+  async function entrarConCodigo(req, res, { codigo } = {}, ip = '') {
+    await comprobarCodigo(codigo, ip);
+    await store.kvDel('auth', 'codigo');
+    await abrirSesion(res);
+    return { ok: true };
+  }
+
+  /** Código de traspaso (30 min) para que la app antigua mande aquí las claves. Solo con sesión abierta. */
+  async function crearTraspaso() {
+    const codigo = crypto.randomInt(0, 1e8).toString().padStart(8, '0').replace(/^(\d{4})(\d{4})$/, '$1-$2');
+    await store.kvSet('auth', 'traspaso', hash(codigo), ahora() + 30 * 60 * 1000);
+    return codigo;
   }
 
   async function estado(req) {
@@ -121,7 +144,7 @@ function crearAcceso({ store, rpID, origen, rpName = 'Comandante', log = console
     return { ok: true };
   }
 
-  return { prepararCodigo, sesion, estado, opcionesRegistro, verificarRegistro, opcionesEntrada, verificarEntrada, salir, llaves };
+  return { prepararCodigo, comprobarCodigo, entrarConCodigo, crearTraspaso, sesion, estado, opcionesRegistro, verificarRegistro, opcionesEntrada, verificarEntrada, salir, llaves };
 }
 
 module.exports = { crearAcceso };

@@ -43,6 +43,9 @@ export async function entrar() {
 
 export const salir = () => post('salir');
 
+/** Entrada sin Face ID con el código de activación (de un solo uso). */
+export const entrarConCodigo = (codigo) => post('codigo', { codigo });
+
 let abierta = null;
 let pidiendo = null;
 /** Pantalla de entrada a pantalla completa (una sola aunque la pidan varios a la vez). Al entrar, recarga. */
@@ -58,6 +61,15 @@ async function abrirAcceso() {
   const estado = h('p', { class: 'estado', role: 'status', 'aria-live': 'polite' });
   const fallo = (err) => { estado.className = 'estado error'; estado.textContent = err && err.name === 'NotAllowedError' ? 'Cancelado. Vuelve a intentarlo.' : (err && err.message) || 'No se pudo'; };
   const listo = () => { estado.className = 'estado ok'; estado.textContent = 'Dentro ✓'; setTimeout(() => location.reload(), 300); };
+  // Plan B sin Face ID: el código de activación abre la sesión (180 días) y deja de servir.
+  const campo = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '1234-5678', 'aria-label': 'Código de activación' });
+  const conCodigo = h('button', { type: 'button', class: st.registrado ? 'btn btn-ancho' : 'btn btn-sec btn-ancho' }, 'Entrar con el código');
+  const pedirCodigo = () => { if (campo.value.trim()) return campo.value.trim(); estado.className = 'estado error'; estado.textContent = 'Escribe el código de activación.'; return null; };
+  conCodigo.addEventListener('click', async () => {
+    const c = pedirCodigo(); if (!c) return;
+    conCodigo.disabled = true; estado.className = 'estado'; estado.textContent = 'Comprobando…';
+    try { await entrarConCodigo(c); listo(); } catch (err) { fallo(err); conCodigo.disabled = false; }
+  });
   let cuerpo;
   if (st.registrado) {
     const btn = h('button', { type: 'button', class: 'btn btn-ancho' }, 'Entrar con Face ID');
@@ -69,19 +81,20 @@ async function abrirAcceso() {
       auto = false;
     };
     btn.addEventListener('click', () => { auto = false; intentar(); });
-    cuerpo = [btn];
+    const plegable = h('details', { class: 'acceso-plan-b' }, h('summary', {}, '¿Face ID no funciona? Entra con un código'),
+      h('label', {}, 'Código de activación', campo), conCodigo);
+    cuerpo = [btn, plegable];
     // Como las apps nativas: se ofrece Face ID al abrir. Si el iPhone exige tocar antes, no se muestra error: queda el botón.
     setTimeout(() => { auto = true; intentar(); }, 400);
   } else {
-    const campo = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '1234-5678', 'aria-label': 'Código de activación' });
     const btn = h('button', { type: 'button', class: 'btn btn-ancho' }, 'Crear acceso con Face ID');
     btn.addEventListener('click', async () => {
-      if (!campo.value.trim()) { estado.className = 'estado error'; estado.textContent = 'Escribe el código de activación.'; return; }
+      const c = pedirCodigo(); if (!c) return;
       btn.disabled = true; estado.className = 'estado'; estado.textContent = 'Mira al iPhone…';
-      try { await registrar(campo.value.trim()); listo(); } catch (err) { fallo(err); btn.disabled = false; }
+      try { await registrar(c); listo(); } catch (err) { fallo(err); btn.disabled = false; }
     });
-    cuerpo = [h('p', {}, 'Primera vez en este dispositivo. Escribe el código de activación y crea tu acceso: después entrarás solo con Face ID.'),
-      h('label', {}, 'Código de activación', campo), btn];
+    cuerpo = [h('p', {}, 'Primera vez en este dispositivo. Escribe el código de activación y crea tu acceso con Face ID, o entra solo con el código.'),
+      h('label', {}, 'Código de activación', campo), btn, conCodigo];
   }
   abierta = h('div', { class: 'acceso', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Entrar en Comandante' },
     h('div', { class: 'acceso-caja' }, h('img', { src: 'icons/192.png', alt: '', class: 'acceso-logo' }), h('h1', {}, 'Comandante'), ...cuerpo, estado));
