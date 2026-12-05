@@ -688,4 +688,6 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .acceso-caja { width: 100%; max-width: 380px; display: grid; gap: 14px; text-align: center; }
 .acceso-caja h1 { margin: 0 0 6px; font-size: 34px; }
 .acceso-caja label { text-align: left; }
+.acceso-plan-b { text-align: left; display: grid; gap: 12px; }
+.acceso-plan-b summary { cursor: pointer; color: var(--tinta-2); font-size: 15px; text-align: center; padding: 6px 0; }
 .acceso-logo { width: 84px; height: 84px; margin: 0 auto; border-radius: 22px; box-shadow: var(--sombra); }

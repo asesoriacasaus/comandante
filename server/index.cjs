@@ -78,10 +78,15 @@ const servidor = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/acceso/')) return rutasAcceso(req, res, url.pathname.slice('/api/acceso/'.length));
     if (url.pathname === '/api/servidor') return rutasServidor(req, res);
+    if (url.pathname === '/api/servidor/traspaso' && req.method === 'POST') {
+      const s = await (await accesos()).sesion(req);
+      if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra primero' } });
+      return json(res, 200, { ok: true, codigo: await (await accesos()).crearTraspaso() });
+    }
     if (url.pathname === '/api') {
       if (req.method !== 'POST') return json(res, 405, { ok: false, error: { code: 'VALIDATION', message: 'Usa POST' } });
       const s = await (await accesos()).sesion(req);
-      if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra con Face ID' } });
+      if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra en Comandante' } });
       const sobre = JSON.parse(await leerCuerpo(req));
       const props = Object.fromEntries(AJUSTES_SERVIDOR.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
       const { respuesta } = await atender({ store: await almacen(), user: s.user, envelope: sobre, props });
@@ -107,6 +112,13 @@ async function rutasAcceso(req, res, ruta) {
     if (ruta === 'entrada/opciones') return json(res, 200, { ok: true, opciones: await a.opcionesEntrada() });
     if (ruta === 'entrada/verificar') return json(res, 200, await a.verificarEntrada(req, res, cuerpo));
     if (ruta === 'salir') return json(res, 200, await a.salir(req, res));
+    if (ruta === 'codigo') return json(res, 200, await a.entrarConCodigo(req, res, cuerpo, ip(req)));
+    // La app antigua (Apps Script) manda aquí sus claves con el código de activación o el de traspaso. No se devuelven.
+    if (ruta === 'ajustes') {
+      await a.comprobarCodigo(cuerpo.codigo, ip(req), { traspaso: true });
+      const guardados = await guardarAjustes(1, cuerpo.ajustes);
+      return json(res, 200, { ok: true, guardados });
+    }
     return json(res, 404, { ok: false, error: { code: 'VALIDATION', message: 'Ruta desconocida' } });
   } catch (err) {
     if (err && err.status) return json(res, err.status, { ok: false, error: { code: err.code, message: err.message } });
@@ -114,16 +126,23 @@ async function rutasAcceso(req, res, ruta) {
   }
 }
 
+/** Guarda solo los ajustes conocidos y no vacíos. Devuelve sus nombres (nunca los valores). */
+async function guardarAjustes(user, cambios) {
+  const store = await almacen();
+  const hechos = [];
+  for (const k of AJUSTES_SERVIDOR) {
+    if (cambios && typeof cambios[k] === 'string' && cambios[k].trim()) { await store.setProp(user, k, cambios[k].trim().slice(0, 20000)); hechos.push(k); }
+  }
+  return hechos;
+}
+
 /** Ajustes del servidor (clave y modelos de Gemini, persona). Con sesión. La clave nunca se devuelve. */
 async function rutasServidor(req, res) {
   const s = await (await accesos()).sesion(req);
-  if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra con Face ID' } });
+  if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra en Comandante' } });
   const store = await almacen();
   if (req.method === 'POST') {
-    const cambios = JSON.parse((await leerCuerpo(req, 64 * 1024)) || '{}');
-    for (const k of AJUSTES_SERVIDOR) {
-      if (typeof cambios[k] === 'string' && cambios[k].trim()) await store.setProp(s.user, k, cambios[k].trim().slice(0, 20000));
-    }
+    await guardarAjustes(s.user, JSON.parse((await leerCuerpo(req, 64 * 1024)) || '{}'));
   }
   const p = (await store.cargar(s.user)).props;
   const valor = (k) => p[k] || process.env[k] || '';

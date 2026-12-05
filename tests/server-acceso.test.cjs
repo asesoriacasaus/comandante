@@ -36,3 +36,22 @@ test('sin código ni sesión no se puede añadir una llave; sin sesión no hay a
   const r = res(); await a.salir(req(), r);
   assert.match(r.h['Set-Cookie'], /Max-Age=0/);
 });
+
+test('entrar con código: abre sesión y el código deja de servir', async () => {
+  const a = crearAcceso({ store: memoria(), rpID: 'localhost', origen: 'http://localhost', log: () => {} });
+  const codigo = await a.prepararCodigo();
+  const r = res();
+  await a.entrarConCodigo(req(), r, { codigo }, '1.1.1.1');
+  const token = /cmd_s=([^;]+)/.exec(r.h['Set-Cookie'])[1];
+  assert.ok(await a.sesion(req('cmd_s=' + token)));
+  await assert.rejects(a.entrarConCodigo(req(), res(), { codigo }, '1.1.1.1'), { message: /incorrecto o caducado/ });
+  assert.match(await a.prepararCodigo(), /^\d{4}-\d{4}$/, 'tras usarlo, el siguiente arranque crea otro');
+});
+
+test('código de traspaso: vale para mandar ajustes, no para entrar', async () => {
+  const a = crearAcceso({ store: memoria(), rpID: 'localhost', origen: 'http://localhost', log: () => {} });
+  const t = await a.crearTraspaso();
+  await a.comprobarCodigo(t, '2.2.2.2', { traspaso: true });
+  await assert.rejects(a.entrarConCodigo(req(), res(), { codigo: t }, '2.2.2.2'), { message: /incorrecto/ });
+  await assert.rejects(a.comprobarCodigo('1111-2222', '2.2.2.2', { traspaso: true }), { message: /incorrecto/ });
+});

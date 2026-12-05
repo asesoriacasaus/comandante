@@ -87,6 +87,15 @@ export function render(el) {
         <p id="estado-semanal" class="estado" role="status" aria-live="polite"></p>
         <pre id="vista-semanal" class="salida" hidden></pre>
       </div>
+      <div id="pasar-nuevo" hidden>
+        <h3 class="seccion">Pasar a elcomandante.eu</h3>
+        <div class="card">
+          <p class="nota">Manda la clave y los modelos de Gemini y la personalidad del entrenador al servidor nuevo, directamente desde Google: no pasan por el móvil. Usa el código de activación o el de traspaso que te da elcomandante.eu.</p>
+          <label>Código <input id="pasar-codigo" inputmode="numeric" autocomplete="off" placeholder="1234-5678"></label>
+          <div class="acciones"><button type="button" id="btn-pasar" class="btn">Pasar mis claves</button></div>
+          <p id="estado-pasar" class="estado" role="status" aria-live="polite"></p>
+        </div>
+      </div>
       <h3 class="seccion">Copia de seguridad</h3>
       <div class="card">
         <p class="nota">Descarga todos tus datos en un archivo para guardarlo tú. Para restaurarlos, elige ese archivo: se fusionan con lo que ya tienes y no se borra nada.</p>
@@ -195,6 +204,20 @@ export function render(el) {
   el.querySelector('#btn-prev').addEventListener('click', () => semanal(true));
   el.querySelector('#btn-enviar').addEventListener('click', () => { if (confirm('¿Enviar ahora el correo semanal?')) semanal(false); });
 
+  if (!cfg.propio) {
+    el.querySelector('#pasar-nuevo').hidden = false;
+    const estP = el.querySelector('#estado-pasar');
+    el.querySelector('#btn-pasar').addEventListener('click', async () => {
+      const codigo = el.querySelector('#pasar-codigo').value.trim();
+      if (!codigo) { estP.className = 'estado error'; estP.textContent = 'Escribe el código.'; return; }
+      estP.className = 'estado'; estP.textContent = 'Enviando…';
+      try {
+        const r = await call('servidor.pasarAjustes', { codigo }, { timeoutMs: 60000 });
+        estP.className = 'estado ok'; estP.textContent = 'Hecho: ' + (r.guardados.length ? r.guardados.length + ' ajustes guardados en elcomandante.eu' : 'no había ajustes que pasar');
+      } catch (err) { console.error(err); estP.className = 'estado error'; estP.textContent = err.message; }
+    });
+  }
+
   const estC = el.querySelector('#estado-copia');
   const copia = (m, t = '') => { estC.textContent = m; estC.className = 'estado ' + t; };
   el.querySelector('#btn-exportar').addEventListener('click', async () => {
@@ -288,13 +311,21 @@ function ajustesServidorPropio(el) {
   const guardar = h('button', { type: 'submit', class: 'btn' }, 'Guardar');
   const probar = h('button', { type: 'button', class: 'btn btn-sec' }, 'Probar IA');
   const otro = h('button', { type: 'button', class: 'btn btn-sec' }, 'Añadir este dispositivo con Face ID');
+  const traer = h('button', { type: 'button', class: 'btn btn-sec' }, 'Traer claves de la app antigua');
   // Los campos de URL y token quedan ocultos (el resto de Ajustes sigue contando con ellos).
   [...form.children].forEach((n) => { n.hidden = true; });
   form.append(
     h('label', {}, 'Clave de Gemini', clave), estadoClave,
     h('label', {}, 'Modelo rápido', campos.GEMINI_MODEL_FAST), h('label', {}, 'Modelo potente', campos.GEMINI_MODEL_SMART), h('label', {}, 'Modelo para el dictado', campos.GEMINI_MODEL_CLIP),
     h('label', {}, 'Personalidad del entrenador', persona),
-    h('div', { class: 'acciones' }, guardar, probar, otro), estado);
+    h('div', { class: 'acciones' }, guardar, probar, traer, otro), estado);
+  traer.addEventListener('click', async () => {
+    try {
+      const r = await fetch('/api/servidor/traspaso', { method: 'POST', credentials: 'same-origin' }).then((x) => x.json());
+      if (!r.ok) throw new Error((r.error && r.error.message) || 'Error');
+      ok('Código de traspaso: ' + r.codigo + ' (vale 30 minutos). En la app antigua: Ajustes, Pasar a elcomandante.eu. Después vuelve aquí y pulsa Probar IA.');
+    } catch (e) { mal(e.message); }
+  });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault(); ev.stopImmediatePropagation();
     const cuerpo = { PERSONA_PROMPT: persona.value };
