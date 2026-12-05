@@ -79,6 +79,7 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
+// Hostinger arranca este archivo directamente y exige que llame a listen() sin condiciones.
 const PUERTO = Number(process.env.PORT) || 3000;
-if (require.main === module) servidor.listen(PUERTO, () => console.log('Comandante escuchando en ' + PUERTO + ' · ' + VERSION));
+servidor.listen(PUERTO, () => console.log('Comandante escuchando en ' + PUERTO + ' · ' + VERSION));
 module.exports = { servidor };
