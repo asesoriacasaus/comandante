@@ -55,3 +55,12 @@ test('código de traspaso: vale para mandar ajustes, no para entrar', async () =
   await assert.rejects(a.entrarConCodigo(req(), res(), { codigo: t }, '2.2.2.2'), { message: /incorrecto/ });
   await assert.rejects(a.comprobarCodigo('1111-2222', '2.2.2.2', { traspaso: true }), { message: /incorrecto/ });
 });
+
+test('20 fallos desde IPs distintas: se anulan los códigos vigentes', async () => {
+  const lineas = [];
+  const a = crearAcceso({ store: memoria(), rpID: 'localhost', origen: 'http://localhost', log: (l) => lineas.push(l) });
+  const bueno = await a.prepararCodigo();
+  for (let i = 0; i < 20; i++) await assert.rejects(a.comprobarCodigo('1111-1111', '10.0.0.' + i), { message: /incorrecto/ });
+  await assert.rejects(a.entrarConCodigo(req(), res(), { codigo: bueno }, '10.0.1.1'), { message: /incorrecto o caducado/ });
+  assert.match(lineas.at(-1), /Códigos anulados/);
+});

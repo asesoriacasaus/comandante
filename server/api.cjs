@@ -6,6 +6,18 @@ const { ejecutar, ReplayNeeded } = require('./runtime.cjs');
 
 const MAX_LLAMADAS = 8;     // llamadas HTTP reales por petición (Gemini reintenta una vez; con margen)
 const MAX_CONFLICTOS = 4;
+// Tope de llamadas reales a Gemini por día: aunque alguien robara una sesión, no podría gastar más que esto.
+const LIMITE_IA_DIA = Number(process.env.COMANDANTE_LIMITE_IA) || 400;
+
+/** Cuenta una llamada a la IA del día; false si ya se llegó al tope. */
+async function cuentaIa(store, ahora) {
+  if (!store.kvGet) return true;
+  const dia = new Date(ahora).toISOString().slice(0, 10);
+  const n = Number(await store.kvGet('ia', dia)) || 0;
+  if (n >= LIMITE_IA_DIA) return false;
+  await store.kvSet('ia', dia, String(n + 1), ahora + 3 * 24 * 3600 * 1000);
+  return true;
+}
 
 /** Llamada HTTP real a partir de lo que pidió UrlFetchApp. */
 async function llamar(req, fetchImpl) {
@@ -43,6 +55,10 @@ async function atender({ store, user, envelope, props, fetch: fetchImpl = global
       } catch (err) {
         if (!(err instanceof ReplayNeeded)) throw err;
         if (n === MAX_LLAMADAS) return { respuesta: { ok: false, error: { code: 'INTERNAL', message: 'Demasiadas llamadas externas' } }, correos: [] };
+        if (/generativelanguage\.googleapis\.com/.test(err.req.url) && !(await cuentaIa(store, reloj()))) {
+          console.error('Tope diario de IA alcanzado');
+          return { respuesta: { ok: false, error: { code: 'AI_LIMIT', message: 'Tope diario de IA alcanzado (' + LIMITE_IA_DIA + ' llamadas). Vuelve mañana.' } }, correos: [] };
+        }
         try { grabadas.push(await llamar(err.req, fetchImpl)); }
         catch (e) { grabadas.push({ clave: err.req.clave, status: 599, body: '' }); }
       }
@@ -61,4 +77,4 @@ async function atender({ store, user, envelope, props, fetch: fetchImpl = global
   return { respuesta: { ok: false, error: { code: 'STORAGE', message: 'Almacenamiento ocupado, reintenta' } }, correos: [] };
 }
 
-module.exports = { atender };
+module.exports = { atender, LIMITE_IA_DIA };
