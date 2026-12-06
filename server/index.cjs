@@ -9,11 +9,16 @@ const { memoria, mysql } = require('./store.cjs');
 const { atender } = require('./api.cjs');
 const { crearAcceso } = require('./auth.cjs');
 const { importarDocs } = require('./traspaso.cjs');
+const { enviar: enviarCorreos, revisarTareas, buzon } = require('./correo.cjs');
 
 const RP_ID = process.env.COMANDANTE_RPID || 'elcomandante.eu';
 const ORIGEN = process.env.COMANDANTE_ORIGEN || 'https://elcomandante.eu';
 // Ajustes del servidor que antes vivían en las Propiedades del script de Apps Script. Se guardan en la base de datos.
-const AJUSTES_SERVIDOR = ['GEMINI_API_KEY', 'GEMINI_MODEL_FAST', 'GEMINI_MODEL_SMART', 'GEMINI_MODEL_CLIP', 'PERSONA_PROMPT'];
+const AJUSTES_SERVIDOR = ['GEMINI_API_KEY', 'GEMINI_MODEL_FAST', 'GEMINI_MODEL_SMART', 'GEMINI_MODEL_CLIP', 'PERSONA_PROMPT',
+  'CORREO_DE', 'CORREO_CLAVE', 'CORREO_PARA'];
+const propsEntorno = () => Object.fromEntries(AJUSTES_SERVIDOR.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+/** Ajustes efectivos de un usuario: los del entorno y, por encima, los guardados en la base de datos. */
+async function propsDe(user) { return Object.assign(propsEntorno(), (await (await almacen()).cargar(user)).props); }
 let acceso = null;
 const PUBLICO = path.join(__dirname, 'public');
 const VERSION = (() => { try { return fs.readFileSync(path.join(PUBLICO, 'BUILD'), 'utf8').trim(); } catch (_) { return 'dev'; } })();
@@ -80,6 +85,19 @@ const servidor = http.createServer(async (req, res) => {
     if (url.pathname === '/api/acceso/datos' && req.method === 'POST') return rutaDatos(req, res);
     if (url.pathname.startsWith('/api/acceso/')) return rutasAcceso(req, res, url.pathname.slice('/api/acceso/'.length));
     if (url.pathname === '/api/servidor') return rutasServidor(req, res);
+    if (url.pathname === '/api/servidor/correo-prueba' && req.method === 'POST') {
+      const s = await (await accesos()).sesion(req);
+      if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra primero' } });
+      const p = await propsDe(s.user);
+      if (!buzon(p)) return json(res, 400, { ok: false, error: { code: 'VALIDATION', message: 'Falta el buzón o su contraseña' } });
+      try {
+        await enviarCorreos(p, [{ subject: 'Prueba de Comandante', body: 'El correo del servidor funciona. Los domingos desde las 19:00 recibirás aquí el balance semanal.' }]);
+        return json(res, 200, { ok: true, para: buzon(p).para });
+      } catch (err) {
+        console.error('correo', err && (err.code || err.message));
+        return json(res, 200, { ok: false, error: { code: 'MAIL', message: 'No se pudo enviar: ' + String((err && (err.response || err.code || err.message)) || 'error').slice(0, 160) } });
+      }
+    }
     if (url.pathname === '/api/servidor/traspaso' && req.method === 'POST') {
       const s = await (await accesos()).sesion(req);
       if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra primero' } });
@@ -90,8 +108,17 @@ const servidor = http.createServer(async (req, res) => {
       const s = await (await accesos()).sesion(req);
       if (!s) return json(res, 401, { ok: false, error: { code: 'AUTH', message: 'Entra en Comandante' } });
       const sobre = JSON.parse(await leerCuerpo(req));
-      const props = Object.fromEntries(AJUSTES_SERVIDOR.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
-      const { respuesta } = await atender({ store: await almacen(), user: s.user, envelope: sobre, props });
+      const props = propsEntorno();
+      const b = buzon(await propsDe(s.user));
+      const { respuesta, correos } = await atender({ store: await almacen(), user: s.user, envelope: sobre, props, email: b ? b.para : '' });
+      // Correos que pidió la lógica (por ejemplo, "Enviar ahora" del semanal).
+      if (correos && correos.length) {
+        try { await enviarCorreos(await propsDe(s.user), correos); }
+        catch (err) {
+          console.error('correo', err && (err.code || err.message));
+          return json(res, 200, { ok: false, error: { code: 'MAIL', message: 'Hecho, pero no se pudo enviar el correo. Revisa el buzón en Ajustes.' } });
+        }
+      }
       return json(res, 200, respuesta);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return enviar(res, 405, 'Método no permitido');
@@ -162,7 +189,8 @@ async function rutasServidor(req, res) {
   const p = (await store.cargar(s.user)).props;
   const valor = (k) => p[k] || process.env[k] || '';
   return json(res, 200, { ok: true, claveGemini: !!valor('GEMINI_API_KEY'), GEMINI_MODEL_FAST: valor('GEMINI_MODEL_FAST'),
-    GEMINI_MODEL_SMART: valor('GEMINI_MODEL_SMART'), GEMINI_MODEL_CLIP: valor('GEMINI_MODEL_CLIP'), PERSONA_PROMPT: valor('PERSONA_PROMPT') });
+    GEMINI_MODEL_SMART: valor('GEMINI_MODEL_SMART'), GEMINI_MODEL_CLIP: valor('GEMINI_MODEL_CLIP'), PERSONA_PROMPT: valor('PERSONA_PROMPT'),
+    claveCorreo: !!valor('CORREO_CLAVE'), CORREO_DE: valor('CORREO_DE'), CORREO_PARA: valor('CORREO_PARA') });
 }
 
 const PUERTO = Number(process.env.PORT) || 3000;
@@ -170,5 +198,11 @@ servidor.listen(PUERTO, () => {
   console.log('Comandante escuchando en ' + PUERTO + ' · ' + VERSION);
   // Primera vez (sin ninguna llave): código de activación de un solo uso en el registro del servidor.
   accesos().then((a) => a.prepararCodigo()).catch((err) => console.error('acceso', err && (err.code || err.message)));
+  // Correos programados (semanal y aviso): se mira cada 10 minutos; el cron de Hostinger mantiene vivo el proceso.
+  const tareas = () => almacen().then((st) => revisarTareas({ store: st, atender, propsDe: () => propsDe(1) }))
+    .then((h) => { if (h.length) console.log('tareas: ' + h.join(', ')); })
+    .catch((err) => console.error('tareas', err && (err.code || err.message)));
+  setTimeout(tareas, 30 * 1000).unref();
+  setInterval(tareas, 10 * 60 * 1000).unref();
 });
 module.exports = { servidor };

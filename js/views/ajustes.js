@@ -312,11 +312,17 @@ function ajustesServidorPropio(el) {
   const clave = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Pega aquí la clave de Gemini' });
   const campos = { GEMINI_MODEL_FAST: h('input', { autocomplete: 'off' }), GEMINI_MODEL_SMART: h('input', { autocomplete: 'off' }), GEMINI_MODEL_CLIP: h('input', { autocomplete: 'off', placeholder: 'Opcional' }) };
   const persona = h('textarea', { rows: 4, placeholder: 'Opcional: la personalidad del entrenador' });
+  const correoDe = h('input', { type: 'email', autocomplete: 'off', placeholder: 'buzón de Hostinger que envía' });
+  const correoClave = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Contraseña de ese buzón' });
+  const correoPara = h('input', { type: 'email', autocomplete: 'off', placeholder: 'Vacío: al mismo buzón' });
+  const estadoCorreo = h('p', { class: 'nota' }, '');
   const estadoClave = h('p', { class: 'nota' }, 'Comprobando…');
   const pintar = (d) => {
     estadoClave.textContent = d.claveGemini ? 'Clave de Gemini guardada en el servidor ✓' : 'Falta la clave de Gemini: sin ella la IA no funciona.';
     Object.keys(campos).forEach((k) => { campos[k].value = d[k] || ''; });
     persona.value = d.PERSONA_PROMPT || '';
+    correoDe.value = d.CORREO_DE || ''; correoPara.value = d.CORREO_PARA || '';
+    estadoCorreo.textContent = d.claveCorreo ? 'Contraseña del buzón guardada en el servidor ✓' : 'Sin buzón no llegan el correo semanal ni los avisos.';
   };
   const pedir = (cuerpo) => fetch('/api/servidor', cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' })
     .then((r) => r.json()).then((d) => { if (!d.ok) throw new Error((d.error && d.error.message) || 'Error'); return d; });
@@ -325,13 +331,24 @@ function ajustesServidorPropio(el) {
   const probar = h('button', { type: 'button', class: 'btn btn-sec' }, 'Probar IA');
   const otro = h('button', { type: 'button', class: 'btn btn-sec' }, 'Añadir este dispositivo con Face ID');
   const traer = h('button', { type: 'button', class: 'btn btn-sec' }, 'Traer datos o claves de la app antigua');
+  const probarCorreo = h('button', { type: 'button', class: 'btn btn-sec' }, 'Probar correo');
   // Los campos de URL y token quedan ocultos (el resto de Ajustes sigue contando con ellos).
   [...form.children].forEach((n) => { n.hidden = true; });
   form.append(
     h('label', {}, 'Clave de Gemini', clave), estadoClave,
     h('label', {}, 'Modelo rápido', campos.GEMINI_MODEL_FAST), h('label', {}, 'Modelo potente', campos.GEMINI_MODEL_SMART), h('label', {}, 'Modelo para el dictado', campos.GEMINI_MODEL_CLIP),
     h('label', {}, 'Personalidad del entrenador', persona),
-    h('div', { class: 'acciones' }, guardar, probar, traer, otro), estado);
+    h('p', { class: 'etiqueta' }, 'Correo semanal y avisos'),
+    h('label', {}, 'Enviar desde', correoDe), h('label', {}, 'Contraseña del buzón', correoClave), estadoCorreo, h('label', {}, 'Enviar a', correoPara),
+    h('div', { class: 'acciones' }, guardar, probar, probarCorreo, traer, otro), estado);
+  probarCorreo.addEventListener('click', async () => {
+    estado.className = 'estado'; estado.textContent = 'Enviando un correo de prueba…';
+    try {
+      const r = await fetch('/api/servidor/correo-prueba', { method: 'POST', credentials: 'same-origin' }).then((x) => x.json());
+      if (!r.ok) throw new Error((r.error && r.error.message) || 'Error');
+      ok('Correo de prueba enviado a ' + r.para + '. Mira tu bandeja (y el spam).');
+    } catch (e) { mal(e.message); }
+  });
   traer.addEventListener('click', async () => {
     try {
       const r = await fetch('/api/servidor/traspaso', { method: 'POST', credentials: 'same-origin' }).then((x) => x.json());
@@ -344,7 +361,9 @@ function ajustesServidorPropio(el) {
     const cuerpo = { PERSONA_PROMPT: persona.value };
     Object.keys(campos).forEach((k) => { cuerpo[k] = campos[k].value; });
     if (clave.value.trim()) cuerpo.GEMINI_API_KEY = clave.value.trim();
-    try { pintar(await pedir(cuerpo)); clave.value = ''; ok('Guardado en el servidor'); } catch (e) { mal(e.message); }
+    cuerpo.CORREO_DE = correoDe.value.trim(); cuerpo.CORREO_PARA = correoPara.value.trim();
+    if (correoClave.value) cuerpo.CORREO_CLAVE = correoClave.value;
+    try { pintar(await pedir(cuerpo)); clave.value = ''; correoClave.value = ''; ok('Guardado en el servidor'); } catch (e) { mal(e.message); }
   }, true);
   probar.addEventListener('click', async () => { estado.className = 'estado'; estado.textContent = 'Probando la IA…';
     try { const d = await call('ping.ai', {}, { timeoutMs: 60000 }); ok('IA correcta (' + d.model + ', ' + d.ms + ' ms)'); } catch (e) { mal(e.message); } });

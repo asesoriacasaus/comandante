@@ -64,6 +64,7 @@ function doPost(e) {
     'import.all': () => importAll(payload),
     'servidor.pasarAjustes': () => pasarAjustes(payload),
     'servidor.pasarDatos': () => pasarDatos(payload),
+    'tarea.aviso': () => avisoEntreno_(),
     'run.extract': () => runExtract(payload),
     'run.delete': () => runDelete(payload),
     'meal.process': () => mealProcess(payload),
