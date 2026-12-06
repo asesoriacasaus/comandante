@@ -53,8 +53,8 @@ function estatico(req, res) {
   fs.readFile(archivo, (err, datos) => {
     if (err) return enviar(res, 404, 'No encontrado', { 'Content-Type': 'text/plain; charset=utf-8' });
     const ext = path.extname(archivo);
-    // El service worker y el HTML nunca de caché: así el iPhone recibe siempre la versión nueva.
-    const cache = ext === '.html' || ruta === '/sw.js' ? 'no-cache' : 'public, max-age=3600';
+    // La app ya se guarda en el móvil con el service worker: aquí siempre se revalida para no servir versiones viejas.
+    const cache = ruta.startsWith('/icons/') ? 'public, max-age=86400' : 'no-cache';
     enviar(res, 200, datos, { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': cache });
   });
 }
