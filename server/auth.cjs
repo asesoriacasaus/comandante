@@ -9,6 +9,7 @@ const wa = require('@simplewebauthn/server');
 const SESION_MS = 180 * 24 * 3600 * 1000;
 const RETO_MS = 5 * 60 * 1000;
 const CODIGO_MS = 48 * 3600 * 1000;
+const MAX_FALLOS = 20;
 const COOKIE = 'cmd_s';
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const ahora = () => Date.now();
@@ -54,7 +55,18 @@ function crearAcceso({ store, rpID, origen, rpName = 'Comandante', log = console
     const h = codigo ? hash(String(codigo).trim()) : '';
     const validos = [await store.kvGet('auth', 'codigo')];
     if (traspaso) validos.push(await store.kvGet('auth', 'traspaso'));
-    if (!h || !validos.filter(Boolean).includes(h)) throw { status: 401, code: 'AUTH', message: 'Código incorrecto o caducado' };
+    if (!h || !validos.filter(Boolean).includes(h)) { await fallo(); throw { status: 401, code: 'AUTH', message: 'Código incorrecto o caducado' }; }
+  }
+
+  /** Fallos de código desde cualquier IP: al llegar a MAX_FALLOS se anulan los códigos vigentes (adivinar 1 de 100 millones
+   *  en 20 intentos es imposible en la práctica). Un código nuevo solo aparece al reiniciar el servidor. */
+  async function fallo() {
+    const n = (Number(await store.kvGet('auth', 'fallos')) || 0) + 1;
+    await store.kvSet('auth', 'fallos', String(n), ahora() + 24 * 3600 * 1000);
+    if (n >= MAX_FALLOS) {
+      await store.kvDel('auth', 'codigo'); await store.kvDel('auth', 'traspaso'); await store.kvDel('auth', 'fallos');
+      log('Códigos anulados: ' + n + ' intentos fallidos. Se creará otro al reiniciar el servidor.');
+    }
   }
 
   /** Entrada sin Face ID: el código de activación abre la sesión y deja de servir. */
@@ -82,7 +94,7 @@ function crearAcceso({ store, rpID, origen, rpName = 'Comandante', log = console
     if (!s) {
       if (!limitar(ip)) throw { status: 429, code: 'LOCKED', message: 'Demasiados intentos. Espera 15 minutos.' };
       const guardado = await store.kvGet('auth', 'codigo');
-      if (!guardado || !codigo || hash(String(codigo).trim()) !== guardado) throw { status: 401, code: 'AUTH', message: 'Código de activación incorrecto o caducado' };
+      if (!guardado || !codigo || hash(String(codigo).trim()) !== guardado) { await fallo(); throw { status: 401, code: 'AUTH', message: 'Código de activación incorrecto o caducado' }; }
     }
     const existentes = await llaves();
     const op = await wa.generateRegistrationOptions({ rpName, rpID, userName: 'comandante', userDisplayName: 'Comandante',

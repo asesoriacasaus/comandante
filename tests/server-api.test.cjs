@@ -84,3 +84,14 @@ test('exportar e importar: los datos de Drive se pueden copiar al servidor nuevo
   assert.equal(imp.ok, true, JSON.stringify(imp.error));
   assert.equal(JSON.parse(destino._filas.get('1|meals/2026-12.json').content)[0].id, 'm_20261205_1400_cccc');
 });
+
+test('tope diario de IA: al llegar al límite no se llama a Gemini', async () => {
+  const { LIMITE_IA_DIA } = require('../server/api.cjs');
+  const store = memoria();
+  await store.kvSet('ia', '2026-12-05', String(LIMITE_IA_DIA));
+  let n = 0;
+  const fetch = async () => { n++; return { status: 200, text: async () => '{}' }; };
+  const { respuesta } = await llamar(store, 'ping.ai', {}, { fetch });
+  assert.equal(respuesta.error.code, 'AI_LIMIT');
+  assert.equal(n, 0);
+});
