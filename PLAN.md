@@ -815,7 +815,14 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - La CI instala dependencias (`npm ci`) antes de las pruebas. El despliegue automático tampoco se lanzó esta vez: se lanzó con `hosting_deploy`.
 - **Plan B sin Face ID** (PR #36): entrar con el código de activación (un solo uso; tras usarse, el siguiente arranque escribe otro en el registro) y traspaso de claves desde la app antigua: Ajustes de elcomandante.eu da un código de 30 minutos y la app antigua manda desde Apps Script la clave, los modelos y la persona (`servidor.pasarAjustes`, `apps-script/Traspaso.gs`).
 - **Incidente:** el 5 de diciembre la app Node se paró por inactividad (`lsnode: no request in 300 seconds`) y no volvió a arrancar: `/api` daba 404 hasta redesplegar. Se añadió un cron de Hostinger que llama a `/api/health` cada 4 minutos.
-- **Siguiente (fase 4):** botón en la app antigua para pasar los datos (`export.all` → `import.all`) con un código de traspaso de un solo uso.
+- **Fase 4 hecha** (PR #38, 6 de diciembre): la app antigua copia todos sus .json de Drive (sin `backups/` ni `media/`) a `/api/acceso/datos` con el código de traspaso; las listas con id se unen. El dueño confirma que todos sus datos están y son correctos.
+- **Seguridad** (PR #39): tope de 400 llamadas reales a Gemini al día (`COMANDANTE_LIMITE_IA`) y anulación de los códigos vigentes tras 20 fallos desde cualquier IP.
+- **Caché** (PR #40): el iPhone se quedó con una versión "dev" (archivos crudos servidos mientras la app Node estaba caída). El service worker precarga con `cache: 'reload'` y el servidor manda `no-cache`.
+- **Cómo desplegar ahora:** fusionar en `main` → `hosting_nodejs_start-build` (git, `main`) → comprobar `/api/health` → `hosting_git_delete-auto-deployment-settings` (el build vuelve a activar el despliegue automático, que rompe la app) → `hosting_cache_clear`. Cron de Hostinger cada 4 minutos a `/api/health`.
+- **Siguiente (fase 5):**
+  - el correo semanal sigue en Apps Script y lee Drive, que ya no se actualiza: pasarlo al servidor nuevo (cron de Hostinger y envío con la API de correo de Hostinger desde un buzón de otro dominio del dueño);
+  - después, cerrar la app antigua (borrar `APP_TOKEN` de las Propiedades del script) y revocar el token de la API de Hostinger de este entorno;
+  - restringir la clave de Gemini a la Generative Language API y poner presupuesto con aviso.
 
 ### 18.2 Arquitectura de destino
 | Pieza | Hoy | Después |
