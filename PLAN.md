@@ -813,6 +813,8 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Sesión en cookie HttpOnly de 180 días; `/api` responde 401 sin sesión, así nadie gasta la cuota de Gemini.
   - En Ajustes se guardan la clave de Gemini, los modelos y la persona en la base de datos; la clave nunca se devuelve.
   - La CI instala dependencias (`npm ci`) antes de las pruebas. El despliegue automático tampoco se lanzó esta vez: se lanzó con `hosting_deploy`.
+- **Plan B sin Face ID** (PR #36): entrar con el código de activación (un solo uso; tras usarse, el siguiente arranque escribe otro en el registro) y traspaso de claves desde la app antigua: Ajustes de elcomandante.eu da un código de 30 minutos y la app antigua manda desde Apps Script la clave, los modelos y la persona (`servidor.pasarAjustes`, `apps-script/Traspaso.gs`).
+- **Incidente:** el 5 de diciembre la app Node se paró por inactividad (`lsnode: no request in 300 seconds`) y no volvió a arrancar: `/api` daba 404 hasta redesplegar. Se añadió un cron de Hostinger que llama a `/api/health` cada 4 minutos.
 - **Siguiente (fase 4):** botón en la app antigua para pasar los datos (`export.all` → `import.all`) con un código de traspaso de un solo uso.
 
 ### 18.2 Arquitectura de destino
