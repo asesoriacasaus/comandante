@@ -255,7 +255,7 @@ export function render(el) {
     copia('Importando…');
     try {
       const r = await call('import.all', { data }, { timeoutMs: 170000 });
-      copia('Importado: ' + r.sessions + ' sesiones, ' + r.runs + ' carreras, ' + r.meals + ' comidas y ' + r.body + ' registros de cuerpo.', 'ok');
+      copia('Importado: ' + r.sessions + ' sesiones, ' + r.runs + ' carreras, ' + r.meals + ' comidas, ' + r.body + ' registros de cuerpo y ' + (r.bienestar || 0) + ' días de cómo te sientes.', 'ok');
     } catch (err) { console.error(err); copia(err.message, 'error'); }
     ev.target.value = '';
   });

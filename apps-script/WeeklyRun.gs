@@ -21,7 +21,10 @@ function weeklyMessage_(facts, plan, settings) {
   const parts = [{ text: JSON.stringify({ tarea: 'Escribe el comentario de apertura del correo semanal: reconoce lo hecho, señala lo que falló y motiva para la semana siguiente. ' +
     'Usa solo los datos dados; no inventes cifras ni cambies los ajustes ya decididos.',
     semana: { entrenos: facts.training.sessions, series: facts.training.sets, volumenKg: facts.training.volumeKg, gruposCortos: groupsEs_(facts.training.belowMin),
-      molestias: facts.training.pain, carreras: facts.runs, pesoMedioKg: facts.body.weight.avg, cambioPesoKg: facts.body.weight.delta, diasConComida: facts.nutrition.daysLogged },
+      molestias: facts.training.pain, carreras: facts.runs, pesoMedioKg: facts.body.weight.avg, cambioPesoKg: facts.body.weight.delta, diasConComida: facts.nutrition.daysLogged,
+      comoTeHasSentido: facts.bienestar && facts.bienestar.days ? { diasAnotados: facts.bienestar.days, energiaMedia1a5: facts.bienestar.avgEnergy, diasConPocaEnergia: facts.bienestar.lowEnergyDays,
+        diasConHinchazon: facts.bienestar.bloatDays, horasDeSuenoMedias: facts.bienestar.avgSleepH, nochesDeMenosDe6h: facts.bienestar.shortSleepNights,
+        dolores: facts.bienestar.pains.map((x) => ({ zona: x.zone, dias: x.days, fuerte: x.maxLevel >= 3 })), posibleRelacionHinchazon: (facts.hinchazon || []).map((x) => x.food), susNotas: facts.bienestar.notes || [] } : null },
     ajusteDeCalorias: plan.adjustment.reason }) }];
   for (const tier of ['SMART', 'FAST']) {
     try {
@@ -50,9 +53,10 @@ function weeklyReview(p) {
   const runs = loadRunsSince_(addDays_(today, -28), today);
   const meals = loadMeals_(addDays_(today, -13), today);
   const body = readJson_('body.json', []).filter((r) => r.date >= addDays_(today, -120));
+  const bienestar = loadBienestar_(addDays_(today, -13), today);
   const targets = nutritionTargets_(settings, latestBodyweight_(settings), Number(today.slice(0, 4)));
 
-  const facts = weeklyFacts_({ today: today, sessions: sessions, runs: runs, meals: meals, body: body, targets: targets, library: library, settings: settings });
+  const facts = weeklyFacts_({ today: today, sessions: sessions, runs: runs, meals: meals, body: body, bienestar: bienestar, targets: targets, library: library, settings: settings });
   const adjustment = calorieAdjustment_(facts);
   const planInfo = { adjustment: adjustment, priorityGroups: facts.training.belowMin, stalled: stalledMainLifts_(sessions, library),
     nextSession: plan && plan.cycle ? (function () { const k = pickNextSession_(plan.cycle, sessions, runs, new Date().toISOString()); return { key: k.key, groups: k.groups }; })() : null };

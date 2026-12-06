@@ -16,7 +16,7 @@ const zlib = require('zlib');
 
 const DIR = path.join(__dirname, '..', 'apps-script');
 // Mismo orden que el banco de pruebas (tests/apps-script.test.cjs), sin Tests.gs.
-const ARCHIVOS = ['Validators.gs', 'Exercises.gs', 'Sets.gs', 'Planner.gs', 'PlanGen.gs', 'ClipProcess.gs', 'Review.gs', 'Body.gs', 'Nutrition.gs', 'Runs.gs',
+const ARCHIVOS = ['Validators.gs', 'Exercises.gs', 'Sets.gs', 'Planner.gs', 'PlanGen.gs', 'ClipProcess.gs', 'Review.gs', 'Body.gs', 'Bienestar.gs', 'Nutrition.gs', 'Runs.gs',
   'Weekly.gs', 'WeeklyRun.gs', 'Export.gs', 'Recipes.gs', 'Supplements.gs', 'AiSaver.gs', 'Foods.gs', 'ClipRules.gs', 'Rest.gs', 'Extras.gs', 'Store.gs',
   'Planning.gs', 'Sessions.gs', 'Auth.gs', 'Limits.gs', 'Gemini.gs', 'Code.gs'];
 

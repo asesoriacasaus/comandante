@@ -819,10 +819,12 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
 - **Seguridad** (PR #39): tope de 400 llamadas reales a Gemini al día (`COMANDANTE_LIMITE_IA`) y anulación de los códigos vigentes tras 20 fallos desde cualquier IP.
 - **Caché** (PR #40): el iPhone se quedó con una versión "dev" (archivos crudos servidos mientras la app Node estaba caída). El service worker precarga con `cache: 'reload'` y el servidor manda `no-cache`.
 - **Cómo desplegar ahora:** fusionar en `main` → `hosting_nodejs_start-build` (git, `main`) → comprobar `/api/health` → `hosting_git_delete-auto-deployment-settings` (el build vuelve a activar el despliegue automático, que rompe la app) → `hosting_cache_clear`. Cron de Hostinger cada 4 minutos a `/api/health`.
-- **Siguiente (fase 5):**
-  - el correo semanal sigue en Apps Script y lee Drive, que ya no se actualiza: pasarlo al servidor nuevo (cron de Hostinger y envío con la API de correo de Hostinger desde un buzón de otro dominio del dueño);
-  - después, cerrar la app antigua (borrar `APP_TOKEN` de las Propiedades del script) y revocar el token de la API de Hostinger de este entorno;
-  - restringir la clave de Gemini a la Generative Language API y poner presupuesto con aviso.
+- **Fase 5 hecha** (PR #42, 6 de diciembre): el correo semanal y el aviso de entreno salen del servidor por SMTP de Hostinger (`server/correo.cjs`, revisión cada 10 minutos). El buzón y su clave se guardan en Ajustes; nunca en el repo. El dueño confirma que llega bien.
+- **Cómo me siento** (PR #43, 6 de diciembre): energía (1 a 5), hinchazón (0 a 3), dolores por zona (1 a 3), sueño y notas, un registro por día en `bienestar/AAAA-MM.json` (`apps-script/Bienestar.gs`).
+  - Se anota a toques desde una tarjeta en Hoy; solo el pantallazo del sueño usa la IA (modelo rápido, nunca inventa, se revisa antes de guardar y la imagen no se guarda).
+  - Alimenta al Comandante: frase del día si dormiste poco, vas sin energía o anotas un dolor fuerte (no cambia cargas); mensaje de inicio de sesión; recetas (hinchazón, energía y sueño, con una pista local de alimentos que se repiten antes de los días con hinchazón, presentada como observación y no como diagnóstico); sección "Cómo te has sentido" en el correo semanal.
+  - Entra en exportar e importar. Son datos de salud: nunca se escriben en el registro del servidor.
+- **Pendiente del dueño:** cerrar la app antigua (borrar `APP_TOKEN` de las Propiedades del script), revocar el token de la API de Hostinger de este entorno, restringir la clave de Gemini a la Generative Language API y ponerle presupuesto con aviso.
 
 ### 18.2 Arquitectura de destino
 | Pieza | Hoy | Después |
