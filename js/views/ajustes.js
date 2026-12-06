@@ -90,9 +90,9 @@ export function render(el) {
       <div id="pasar-nuevo" hidden>
         <h3 class="seccion">Pasar a elcomandante.eu</h3>
         <div class="card">
-          <p class="nota">Manda la clave y los modelos de Gemini y la personalidad del entrenador al servidor nuevo, directamente desde Google: no pasan por el móvil. Usa el código de activación o el de traspaso que te da elcomandante.eu.</p>
+          <p class="nota">Manda al servidor nuevo, directamente desde Google y sin pasar por el móvil, tus claves (clave y modelos de Gemini, personalidad del entrenador) o todos tus datos (entrenos, comidas, carreras, cuerpo, plan y ajustes). Aquí no se borra nada. Usa el código de traspaso que te da elcomandante.eu en Ajustes.</p>
           <label>Código <input id="pasar-codigo" inputmode="numeric" autocomplete="off" placeholder="1234-5678"></label>
-          <div class="acciones"><button type="button" id="btn-pasar" class="btn">Pasar mis claves</button></div>
+          <div class="acciones"><button type="button" id="btn-pasar-datos" class="btn">Pasar mis datos</button><button type="button" id="btn-pasar" class="btn btn-sec">Pasar mis claves</button></div>
           <p id="estado-pasar" class="estado" role="status" aria-live="polite"></p>
         </div>
       </div>
@@ -218,6 +218,19 @@ export function render(el) {
     });
   }
 
+  if (!cfg.propio) {
+    const estP = el.querySelector('#estado-pasar');
+    el.querySelector('#btn-pasar-datos').addEventListener('click', async () => {
+      const codigo = el.querySelector('#pasar-codigo').value.trim();
+      if (!codigo) { estP.className = 'estado error'; estP.textContent = 'Escribe el código.'; return; }
+      estP.className = 'estado'; estP.textContent = 'Copiando todos tus datos… (puede tardar un minuto)';
+      try {
+        const r = await call('servidor.pasarDatos', { codigo }, { timeoutMs: 170000 });
+        estP.className = 'estado ok'; estP.textContent = 'Hecho: ' + r.documentos + ' archivos copiados a elcomandante.eu. Ábrela y comprueba tu historial.';
+      } catch (err) { console.error(err); estP.className = 'estado error'; estP.textContent = err.message; }
+    });
+  }
+
   const estC = el.querySelector('#estado-copia');
   const copia = (m, t = '') => { estC.textContent = m; estC.className = 'estado ' + t; };
   el.querySelector('#btn-exportar').addEventListener('click', async () => {
@@ -311,7 +324,7 @@ function ajustesServidorPropio(el) {
   const guardar = h('button', { type: 'submit', class: 'btn' }, 'Guardar');
   const probar = h('button', { type: 'button', class: 'btn btn-sec' }, 'Probar IA');
   const otro = h('button', { type: 'button', class: 'btn btn-sec' }, 'Añadir este dispositivo con Face ID');
-  const traer = h('button', { type: 'button', class: 'btn btn-sec' }, 'Traer claves de la app antigua');
+  const traer = h('button', { type: 'button', class: 'btn btn-sec' }, 'Traer datos o claves de la app antigua');
   // Los campos de URL y token quedan ocultos (el resto de Ajustes sigue contando con ellos).
   [...form.children].forEach((n) => { n.hidden = true; });
   form.append(
@@ -323,7 +336,7 @@ function ajustesServidorPropio(el) {
     try {
       const r = await fetch('/api/servidor/traspaso', { method: 'POST', credentials: 'same-origin' }).then((x) => x.json());
       if (!r.ok) throw new Error((r.error && r.error.message) || 'Error');
-      ok('Código de traspaso: ' + r.codigo + ' (vale 30 minutos). En la app antigua: Ajustes, Pasar a elcomandante.eu. Después vuelve aquí y pulsa Probar IA.');
+      ok('Código de traspaso: ' + r.codigo + ' (vale 30 minutos). En la app antigua: Ajustes, Pasar a elcomandante.eu, y pulsa Pasar mis datos o Pasar mis claves.');
     } catch (e) { mal(e.message); }
   });
   form.addEventListener('submit', async (ev) => {

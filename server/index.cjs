@@ -8,6 +8,7 @@ const path = require('path');
 const { memoria, mysql } = require('./store.cjs');
 const { atender } = require('./api.cjs');
 const { crearAcceso } = require('./auth.cjs');
+const { importarDocs } = require('./traspaso.cjs');
 
 const RP_ID = process.env.COMANDANTE_RPID || 'elcomandante.eu';
 const ORIGEN = process.env.COMANDANTE_ORIGEN || 'https://elcomandante.eu';
@@ -76,6 +77,7 @@ const servidor = http.createServer(async (req, res) => {
       try { const s = await almacen(); db = s.tipo === 'mysql' ? 'ok' : 'memoria'; } catch (err) { db = 'error'; console.error('db', err && err.code); }
       return json(res, 200, { ok: true, version: VERSION, db });
     }
+    if (url.pathname === '/api/acceso/datos' && req.method === 'POST') return rutaDatos(req, res);
     if (url.pathname.startsWith('/api/acceso/')) return rutasAcceso(req, res, url.pathname.slice('/api/acceso/'.length));
     if (url.pathname === '/api/servidor') return rutasServidor(req, res);
     if (url.pathname === '/api/servidor/traspaso' && req.method === 'POST') {
@@ -122,6 +124,19 @@ async function rutasAcceso(req, res, ruta) {
     return json(res, 404, { ok: false, error: { code: 'VALIDATION', message: 'Ruta desconocida' } });
   } catch (err) {
     if (err && err.status) return json(res, err.status, { ok: false, error: { code: err.code, message: err.message } });
+    throw err;
+  }
+}
+
+/** La app antigua manda aquí todos sus datos de Drive con el código de traspaso (o el de activación). */
+async function rutaDatos(req, res) {
+  try {
+    const cuerpo = JSON.parse((await leerCuerpo(req, 40 * 1024 * 1024)) || '{}');
+    await (await accesos()).comprobarCodigo(cuerpo.codigo, ip(req), { traspaso: true });
+    return json(res, 200, await importarDocs(await almacen(), 1, cuerpo.docs));
+  } catch (err) {
+    if (err && err.status) return json(res, err.status, { ok: false, error: { code: err.code, message: err.message } });
+    if (err && err.code === 'TOO_LARGE') return json(res, 413, { ok: false, error: { code: 'TOO_LARGE', message: 'Demasiados datos de una vez' } });
     throw err;
   }
 }
