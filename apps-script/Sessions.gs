@@ -178,7 +178,9 @@ function sessionMessage(id) {
     const m = (frase ? frase + ' ' : '') + neutralCoachMessage_(s.groups, s.notes || []);
     return { session: mutateSession_(id, (q) => { q.coachMessage = m; q.coachMessageSource = 'ai'; return q; }) };
   }
-  const msg = coachMessage_(s.groups, s.notes || [], settings, { ejercicios: (s.plannedExercises || []).length });
+  const facts = { ejercicios: (s.plannedExercises || []).length };
+  try { const sientes = avisoBienestarHoy_(loadBienestar_(s.date, s.date)[0] || null); if (sientes) facts.comoTeSientes = sientes; } catch (_) { /* sin registro */ }
+  const msg = coachMessage_(s.groups, s.notes || [], settings, facts);
   return { session: mutateSession_(id, (q) => { q.coachMessage = msg; q.coachMessageSource = 'ai'; return q; }) };
 }
 

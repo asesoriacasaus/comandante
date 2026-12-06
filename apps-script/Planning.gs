@@ -180,5 +180,11 @@ function hoyLoad() {
   if (state.onboarded && state.cycle) {
     try { today = planToday(); } catch (err) { todayError = { code: (err && err.code) || 'INTERNAL', message: err && err.code ? String(err.message) : 'Error interno' }; }
   }
-  return { onboarded: state.onboarded, hasCycle: !!state.cycle, today: today, todayError: todayError };
+  let bienestar = null; let avisoBienestar = null;
+  try {
+    const hoy = todayIso_(state.settings.profile.timezone);
+    bienestar = loadBienestar_(hoy, hoy)[0] || null;
+    avisoBienestar = avisoBienestarHoy_(bienestar);
+  } catch (_) { bienestar = null; avisoBienestar = null; }
+  return { onboarded: state.onboarded, hasCycle: !!state.cycle, today: today, todayError: todayError, bienestar: bienestar, avisoBienestar: avisoBienestar };
 }

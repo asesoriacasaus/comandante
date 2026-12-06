@@ -1543,6 +1543,72 @@ function test_pure_cambiar_ejercicio() {
   return 'ok';
 }
 
+function test_pure_bienestar() {
+  const hoy = '2026-11-20';
+  const ok = { date: hoy, energy: 4, bloating: 1, pains: [{ zone: 'Rodilla', level: 2 }], notes: 'x',
+    sleep: { hours: 7.5, quality: 4, bed: '23:30', wake: '07:00', deepMin: 80, score: 82, source: 'manual' } };
+  assert_(validateBienestar_(ok, hoy).length === 0, 'registro válido: ' + validateBienestar_(ok, hoy));
+  assert_(validateBienestar_(Object.assign({}, ok, { date: '2026-11-21' }), hoy).length > 0, 'fecha futura');
+  assert_(validateBienestar_(Object.assign({}, ok, { energy: 6 }), hoy).length > 0, 'energía de 1 a 5');
+  assert_(validateBienestar_(Object.assign({}, ok, { energy: 2.5 }), hoy).length > 0, 'energía entera');
+  assert_(validateBienestar_(Object.assign({}, ok, { bloating: 4 }), hoy).length > 0, 'hinchazón de 0 a 3');
+  assert_(validateBienestar_(Object.assign({}, ok, { pains: [{ zone: '', level: 1 }] }), hoy).length > 0, 'zona vacía');
+  assert_(validateBienestar_(Object.assign({}, ok, { pains: [{ zone: 'Hombro' }] }), hoy).length > 0, 'dolor sin intensidad');
+  assert_(validateBienestar_(Object.assign({}, ok, { sleep: { hours: 20 } }), hoy).length > 0, 'más de 16 horas');
+  assert_(validateBienestar_(Object.assign({}, ok, { sleep: { bed: '25:00' } }), hoy).length > 0, 'hora inválida');
+  assert_(validateBienestar_(Object.assign({}, ok, { notes: new Array(302).join('a') }), hoy).length > 0, 'notas largas');
+  assert_(validateBienestar_({ date: hoy, energy: null, sleep: null }, hoy).length === 0, 'null borra');
+  const limpio = limpiarBienestar_(Object.assign({}, ok, { raro: 1, sleep: Object.assign({}, ok.sleep, { otro: 3 }) }));
+  assert_(limpio.raro === undefined && limpio.sleep.otro === undefined && limpio.sleep.deepMin === 80, 'solo campos conocidos');
+  const prev = { date: hoy, energy: 3, sleep: { hours: 6, quality: 2 } };
+  let m = mergeBienestar_(prev, limpiarBienestar_({ date: hoy, energy: null, sleep: { hours: 7 } }), false);
+  assert_(m.energy === undefined && m.sleep.hours === 7 && m.sleep.quality === undefined, 'sin unir, el sueño se sustituye y null borra');
+  m = mergeBienestar_(prev, limpiarBienestar_({ date: hoy, sleep: { deepMin: 60, source: 'pantallazo' } }), true);
+  assert_(m.energy === 3 && m.sleep.hours === 6 && m.sleep.deepMin === 60, 'el pantallazo de otra noche se une al sueño que había');
+
+  const recs = [
+    { date: '2026-11-14', energy: 2, bloating: 2, sleep: { hours: 5.5 }, pains: [{ zone: 'Rodilla', level: 1 }] },
+    { date: '2026-11-15', energy: 4, bloating: 0, sleep: { hours: 8 } },
+    { date: '2026-11-16', energy: 3, bloating: 3, pains: [{ zone: 'rodilla', level: 3 }] },
+    { date: '2026-11-17', energy: 5, bloating: 1 }];
+  const r = resumenBienestar_(recs);
+  assert_(r.days === 4 && r.avgEnergy === 3.5 && r.lowEnergyDays === 1 && r.bloatDays === 2, 'medias y recuentos: ' + JSON.stringify(r));
+  assert_(r.avgSleepH === 6.8 || r.avgSleepH === 6.75, 'sueño medio: ' + r.avgSleepH);
+  assert_(r.shortSleepNights === 1 && r.pains.length === 1 && r.pains[0].days === 2 && r.pains[0].maxLevel === 3, 'las zonas se agrupan sin mayúsculas');
+  assert_(resumenBienestar_([]).avgEnergy === null, 'sin datos, null');
+  const lineas = lineasBienestar_(r);
+  assert_(lineas.some((l) => l.indexOf('profesional') >= 0) && lineas.some((l) => l.indexOf('Hinchazón') >= 0), 'el correo avisa del dolor y la hinchazón');
+  assert_(lineasBienestar_(resumenBienestar_([]))[0].indexOf('No has anotado') === 0, 'sin datos, invita a anotar');
+
+  const meals = [
+    { date: '2026-11-13', items: [{ name: 'Garbanzos' }] }, { date: '2026-11-14', items: [{ name: 'Arroz' }] },
+    { date: '2026-11-15', items: [{ name: 'Garbanzos' }, { name: 'Arroz' }] }, { date: '2026-11-16', items: [{ name: 'Pollo' }] },
+    { date: '2026-11-17', items: [{ name: 'Arroz' }] }];
+  const pista = hinchazonAlimentos_(recs, meals);
+  assert_(pista.length === 1 && pista[0].food === 'garbanzos' && pista[0].diasConHinchazon === 2, 'pista de hinchazón: ' + JSON.stringify(pista));
+  assert_(hinchazonAlimentos_(recs.slice(0, 1), meals).length === 0, 'con un solo día de hinchazón no se señala nada');
+
+  assert_(avisoBienestarHoy_(null) === null && avisoBienestarHoy_({ energy: 4, sleep: { hours: 8 } }) === null, 'sin motivo, sin aviso');
+  assert_(avisoBienestarHoy_({ sleep: { hours: 5 } }).indexOf('6 horas') >= 0, 'poco sueño');
+  assert_(avisoBienestarHoy_({ energy: 1 }).indexOf('poca energía') >= 0, 'poca energía');
+  assert_(avisoBienestarHoy_({ energy: 5, pains: [{ zone: 'Hombro', level: 3 }] }).indexOf('Hombro') >= 0, 'el dolor fuerte manda');
+
+  assert_(validateSleepExtraction_({ kind: 'sleep', hours: '7' }).length > 0 && validateSleepExtraction_({ kind: 'x' }).length > 0, 'extracción inválida');
+  const sl = sanitizeSleep_({ kind: 'sleep', hours: 7.25, deepMin: 900, score: 81, quality: 5, bed: '23:40', wake: '7:05', date: '2026-11-19' }, hoy);
+  assert_(sl.sleep.hours === 7.25 && sl.sleep.score === 81 && sl.sleep.deepMin === undefined && sl.rejected[0] === 'deepMin', 'fuera de rango se descarta');
+  assert_(sl.sleep.quality === undefined && sl.sleep.bed === '23:40' && sl.sleep.wake === undefined && sl.date === '2026-11-19', 'la calidad la pone la persona; horas mal escritas fuera');
+  assert_(sanitizeSleep_({ kind: 'sleep', hours: 7, date: '2026-12-01' }, hoy).date === null, 'fecha futura fuera');
+  let lanzado = false; try { sanitizeSleep_({ kind: 'other' }, hoy); } catch (e) { lanzado = e.code === 'VALIDATION'; }
+  assert_(lanzado, 'si no es una pantalla de sueño, avisa');
+  assert_(SLEEP_SYSTEM_.indexOf('nunca inventes') >= 0, 'el prompt prohíbe inventar');
+
+  const exp = buildExport_({ settings: defaultSettings_(), bienestar: [ok] });
+  assert_(exp.bienestar['2026-11'].length === 1 && validateImport_(exp, hoy, defaultSettings_().equipment).length === 0, 'se exporta e importa');
+  exp.bienestar['2026-11'].push({ date: hoy, energy: 9 });
+  assert_(validateImport_(exp, hoy, defaultSettings_().equipment).length >= 2, 'importación con errores y repetidos');
+  return 'ok';
+}
+
 function test_all() {
   const results = [];
   [test_pure_validators, test_pure_metrics, test_pure_helpers, test_pure_auth_lockout,
@@ -1550,7 +1616,7 @@ function test_all() {
     test_pure_plan_rules, test_pure_settings, test_pure_plan_from_history, test_pure_ai_plan,
     test_pure_prompts, test_pure_dictation, test_pure_clip_validation, test_pure_edit_ops, test_pure_ids,
     test_pure_review, test_pure_save_validation, test_pure_bar_inference, test_pure_measurements, test_pure_body_extraction, test_pure_scale, test_pure_nutrition_targets, test_pure_meal_extraction, test_pure_meal_totals,
-    test_pure_runs, test_pure_weekly_facts, test_pure_weekly_rules, test_pure_weekly_email, test_pure_reminder, test_pure_week_key, test_pure_export_import, test_pure_lenient_loads, test_pure_manual_entry, test_pure_caso_real_cruce_poleas, test_pure_friendly_errors, test_pure_session_summary, test_pure_set_time, test_pure_op_once, test_pure_clip_ruido, test_pure_recipes, test_pure_debrief, test_pure_meal_inputs, test_pure_supplements, test_pure_ai_saver, test_pure_sup_catalogo, test_pure_food_db, test_pure_reglas_dictado, test_pure_descanso_real, test_pure_extras, test_pure_sesion_de_hoy, test_pure_recuperar_sesion, test_pure_cambiar_ejercicio,
+    test_pure_runs, test_pure_weekly_facts, test_pure_weekly_rules, test_pure_weekly_email, test_pure_reminder, test_pure_week_key, test_pure_export_import, test_pure_lenient_loads, test_pure_manual_entry, test_pure_caso_real_cruce_poleas, test_pure_friendly_errors, test_pure_session_summary, test_pure_set_time, test_pure_op_once, test_pure_clip_ruido, test_pure_recipes, test_pure_debrief, test_pure_meal_inputs, test_pure_supplements, test_pure_ai_saver, test_pure_sup_catalogo, test_pure_food_db, test_pure_reglas_dictado, test_pure_descanso_real, test_pure_extras, test_pure_sesion_de_hoy, test_pure_recuperar_sesion, test_pure_cambiar_ejercicio, test_pure_bienestar,
     test_commit_roundtrip].forEach((fn) => {
     try {
       results.push(fn.name + ': ' + fn());

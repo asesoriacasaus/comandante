@@ -691,3 +691,20 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .acceso-plan-b { text-align: left; display: grid; gap: 12px; }
 .acceso-plan-b summary { cursor: pointer; color: var(--tinta-2); font-size: 15px; text-align: center; padding: 6px 0; }
 .acceso-logo { width: 84px; height: 84px; margin: 0 auto; border-radius: 22px; box-shadow: var(--sombra); }
+
+/* Cómo te sientes hoy */
+.bienestar-tarjeta { display: grid; gap: 8px; width: 100%; border: 0; text-align: left; color: var(--tinta); font: 400 14px var(--sans); cursor: pointer; }
+.bienestar-tarjeta small { color: var(--tinta-2); font: 400 13px var(--sans); }
+.bienestar-tarjeta .chips-datos { margin: 0; }
+.bienestar-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; }
+.enlace-falso { color: var(--acento); font: 600 15px var(--sans); }
+.bienestar-hoja .etiqueta { margin: 18px 0 8px; }
+.bienestar-hoja textarea { width: 100%; }
+.bienestar-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; font: 500 15px var(--sans); }
+.bienestar-horas { width: 96px; margin: 0; text-align: center; }
+.bienestar-dolor { display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radio-s); background: var(--tarjeta-2); }
+.bienestar-dolor .porcentajes { margin: 0; }
+.bienestar-dolor .enlace { justify-self: start; min-height: 36px; }
+.bienestar-otra { display: flex; gap: 8px; align-items: center; }
+.bienestar-otra input { flex: 1; min-width: 0; margin: 0; }
+.bienestar-dolor .chip:not(.activo) { background: var(--tarjeta); }

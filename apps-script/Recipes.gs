@@ -63,6 +63,9 @@ const RECIPES_SYSTEM_ = 'Eres un nutricionista deportivo español que propone re
   'kcal y macros son POR RACIÓN. Ingredientes para todas las raciones, con "unit" una de: g, ml, unidad, cucharada, cucharadita, diente, ' +
   'pizca, lata, paquete; y "section" una de: fruta_verdura, carne_pescado, lacteos_huevos, panaderia, despensa, congelados, otros. ' +
   '"moment": desayuno, comida, cena, snack o post_entreno. "summary": 1 o 2 frases claras, sin tecnicismos, sobre qué falta y cómo lo cubren las recetas. ' +
+  'Si recibes "comoSeSiente": con hinchazón frecuente, prioriza platos fáciles de digerir y modera lo que aparezca en "posibleRelacionHinchazon" ' +
+  '(es una observación, no un diagnóstico ni una intolerancia; no lo prohíbas ni lo afirmes); con poca energía o poco sueño, reparte bien los hidratos y propón algo rápido. ' +
+  'Nunca hagas afirmaciones médicas. ' +
   'Responde solo con el JSON pedido.';
 
 function validateRecipes_(o) {
@@ -127,11 +130,16 @@ function nutritionSuggest(p) {
   const today = todayIso_(settings.profile.timezone);
   const st = nutritionState({ date: today });
   const gaps = nutritionGaps_(st.targets, st.totals, st.week);
-  const habits = frequentFoods_(loadMeals_(addDays_(today, -13), today), 15);
+  const meals14 = loadMeals_(addDays_(today, -13), today);
+  const habits = frequentFoods_(meals14, 15);
+  const bien = loadBienestar_(addDays_(today, -13), today);
+  const rb = resumenBienestar_(bien.filter((r) => r.date >= addDays_(today, -6)));
   const user = {
     quedaHoy: gaps.remaining, proteinaMedia7DiasPct: gaps.proteinPct,
     microsBajos: gaps.low.map((g) => g.label + ' (' + g.pct + ' %)'), aEvitar: gaps.high.map((g) => g.label + ' (' + g.pct + ' %)'),
-    diasConDatos: gaps.days, suelesComer: habits, tomaSuplementos: ((settings.nutrition || {}).supplements || []).map((x) => x.name), notas: String((settings.nutrition || {}).foodNotes || '').slice(0, 300) || null
+    diasConDatos: gaps.days, suelesComer: habits, tomaSuplementos: ((settings.nutrition || {}).supplements || []).map((x) => x.name), notas: String((settings.nutrition || {}).foodNotes || '').slice(0, 300) || null,
+    comoSeSiente: rb.days ? { energiaMedia1a5: rb.avgEnergy, diasConHinchazon: rb.bloatDays, horasDeSuenoMedias: rb.avgSleepH,
+      posibleRelacionHinchazon: hinchazonAlimentos_(bien, meals14).map((x) => x.food) } : null
   };
   const ai = sanitizeRecipes_(callJson_('SMART', RECIPES_SYSTEM_, user, RECIPES_SCHEMA_, validateRecipes_));
   const out = { date: today, createdAt: new Date().toISOString(), gaps: gaps, summary: ai.summary, recipes: ai.recipes, shopping: shoppingList_(ai.recipes) };

@@ -68,7 +68,9 @@ function weeklyFacts_(d) {
       targets: d.targets || null, micro: weekNutrition_(meals, today, d.settings ? (t, day) => extrasDia_(d.settings.nutrition, t, day) : undefined) },
     body: { weight: trendOf_(d.body || [], (r) => r.weightKg, from, today, prevFrom, prevTo),
       waist: { now: waistNow.length ? waistNow[waistNow.length - 1] : null, before: waistBefore.length ? waistBefore[waistBefore.length - 1] : null },
-      fat: trendOf_(d.body || [], (r) => r.bodyFatPct, from, today, prevFrom, prevTo) }
+      fat: trendOf_(d.body || [], (r) => r.bodyFatPct, from, today, prevFrom, prevTo) },
+    bienestar: resumenBienestar_((d.bienestar || []).filter((r) => inRange_(r.date, from, today))),
+    hinchazon: hinchazonAlimentos_((d.bienestar || []).filter((r) => inRange_(r.date, prevFrom, today)), d.meals || [])
   };
 }
 
@@ -148,6 +150,11 @@ function weeklySections_(facts, plan) {
   else nu.push('Esta semana no has registrado comidas.');
   n.micro.alerts.forEach((a) => { const m = MICROS_.find((x) => x.key === a.key); nu.push((a.level === 'low' ? 'Poco ' : 'Mucho ') + m.label.toLowerCase() + ' (' + a.pct + ' % de la referencia, aproximado).'); });
   sections.push({ title: 'Comida', lines: nu });
+  if (facts.bienestar) {
+    const bi = lineasBienestar_(facts.bienestar);
+    if ((facts.hinchazon || []).length) bi.push('Para observar (no es un diagnóstico): los días con hinchazón solías haber tomado ' + facts.hinchazon.map((x) => x.food).join(', ') + ' el día de antes o ese mismo día.');
+    sections.push({ title: 'Cómo te has sentido', lines: bi });
+  }
   const pl = [ADJUST_TEXT_[plan.adjustment.reason]];
   if (plan.nextSession) pl.push('Próxima sesión del ciclo: ' + plan.nextSession.key + ' (' + groupsEs_(plan.nextSession.groups) + ').');
   if (plan.priorityGroups.length) pl.push('Prioridad de volumen: ' + groupsEs_(plan.priorityGroups).replace(/ y /g, ', ') + '.');

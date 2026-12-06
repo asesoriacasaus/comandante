@@ -16,7 +16,7 @@ const run = (ctx) => vm.runInContext('hoyLoad()', ctx);
 test('todo bien: estado y sesión en una sola respuesta', () => {
   let llamadas = 0;
   const r = run(ctxWith({ planState: () => ({ onboarded: true, cycle: { sessions: [] }, settings: { secreto: 1 } }), planToday: () => { llamadas++; return { session: { id: 's' }, source: 'existing' }; } }));
-  assert.deepEqual(JSON.parse(JSON.stringify(r)), { onboarded: true, hasCycle: true, today: { session: { id: 's' }, source: 'existing' }, todayError: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(r)), { onboarded: true, hasCycle: true, today: { session: { id: 's' }, source: 'existing' }, todayError: null, bienestar: null, avisoBienestar: null });
   assert.equal(llamadas, 1);
 });
 test('sin bienvenida o sin ciclo no se genera ninguna sesión', () => {

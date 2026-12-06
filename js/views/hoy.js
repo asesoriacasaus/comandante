@@ -8,6 +8,7 @@ import { renderOnboarding } from './bienvenida.js';
 import { figuraMusculos } from '../lib/musculos.js';
 import { avisar } from '../lib/barra.js';
 import { otraSesionConTrabajo } from '../lib/sesion-viva.js';
+import { tarjetaBienestar } from '../lib/bienestar.js';
 
 const SLOW = { timeoutMs: 150000 };
 const AVISOS = {
@@ -48,7 +49,9 @@ async function cargar(el) {
   }
 }
 
+let bienestarHoy = { rec: null, aviso: null };
 function pintar(el, d, deCache) {
+  bienestarHoy = { rec: d.bienestar || null, aviso: d.avisoBienestar || null };
   if (!d.onboarded) return renderOnboarding(el, () => { borrar('hoy'); render(el); });
   if (!d.hasCycle) return renderCiclo(el);
   if (d.todayError) return errorVista(el, Object.assign(new Error(d.todayError.message), { code: d.todayError.code }));
@@ -134,8 +137,25 @@ function renderSesion(el, s, deCache = false) {
     ? h('button', { type: 'button', class: 'aviso peligro aviso-boton', onClick: () => { location.hash = '#revision'; } }, 'Tienes una sesión sin guardar. Toca aquí para revisarla y guardarla.') : null;
   el.replaceChildren(h('section', {}, sinGuardar, hero,
     s.coachMessage ? h('blockquote', { class: 'mensaje' }, s.coachMessage) : null,
-    ...avisos, lista));
+    bloqueBienestar(el), ...avisos, lista));
   pedirMensaje(el, s);
+}
+
+/** Cómo te sientes hoy: la tarjeta y, si toca, una frase para ajustar el entreno. Se repinta sola al guardar. */
+function bloqueBienestar(el) {
+  const caja = h('div', { class: 'bienestar-bloque' });
+  const pintarCaja = () => {
+    caja.replaceChildren(...[bienestarHoy.aviso ? h('p', { class: 'aviso' }, bienestarHoy.aviso) : null,
+      tarjetaBienestar(bienestarHoy.rec, (rec, aviso) => {
+        bienestarHoy = { rec: rec, aviso: aviso };
+        const c = leer('hoy');
+        if (c && c.data) { c.data.bienestar = rec; c.data.avisoBienestar = aviso; guardar('hoy', c.data); }
+        avisar('Anotado. El Comandante lo tendrá en cuenta.', 3000);
+        if (vigente(el)) pintarCaja();
+      })].filter(Boolean));
+  };
+  pintarCaja();
+  return caja;
 }
 
 // Se entra en la sesión al instante con la copia que ya hay en pantalla; el servidor la marca como empezada
