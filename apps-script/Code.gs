@@ -63,6 +63,7 @@ function doPost(e) {
     'export.all': () => exportAll(),
     'import.all': () => importAll(payload),
     'servidor.pasarAjustes': () => pasarAjustes(payload),
+    'servidor.pasarDatos': () => pasarDatos(payload),
     'run.extract': () => runExtract(payload),
     'run.delete': () => runDelete(payload),
     'meal.process': () => mealProcess(payload),
