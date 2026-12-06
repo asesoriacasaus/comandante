@@ -118,3 +118,23 @@ test('cómo me siento: se guarda por día, se une, se lista y entra en la export
   assert.equal(i.ok, true, JSON.stringify(i.error));
   assert.equal(i.data.bienestar, 1);
 });
+
+test('pantallazo del sueño: la IA lee los datos, se descarta lo imposible y no se guarda nada', async () => {
+  const respuesta = (texto) => async (url, init) => {
+    const body = JSON.parse(init.body);
+    assert.ok(JSON.stringify(body.contents).includes('inlineData'));
+    return { status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: texto }] } }] }) };
+  };
+  const store = memoria();
+  const img = Buffer.from('imagen de prueba del sueño').toString('base64');
+  const r = (await llamar(store, 'bienestar.sleepImage', { mime: 'image/jpeg', data: img },
+    { fetch: respuesta('{"kind":"sleep","hours":7.5,"deepMin":80,"awakeMin":9999,"date":null}') })).respuesta;
+  assert.equal(r.ok, true, JSON.stringify(r.error));
+  assert.equal(r.data.sleep.source, 'pantallazo');
+  assert.equal(r.data.sleep.hours, 7.5);
+  assert.deepEqual(r.data.rejected, ['awakeMin']);
+  assert.ok(![...store._filas.keys()].some((k) => k.includes('bienestar')));
+  const img2 = Buffer.from('otra imagen que no es de sueño').toString('base64');
+  const otra = (await llamar(store, 'bienestar.sleepImage', { mime: 'image/jpeg', data: img2 }, { fetch: respuesta('{"kind":"other"}') })).respuesta;
+  assert.equal(otra.error.code, 'VALIDATION');
+});

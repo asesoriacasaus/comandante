@@ -139,7 +139,7 @@ function nutritionSuggest(p) {
     microsBajos: gaps.low.map((g) => g.label + ' (' + g.pct + ' %)'), aEvitar: gaps.high.map((g) => g.label + ' (' + g.pct + ' %)'),
     diasConDatos: gaps.days, suelesComer: habits, tomaSuplementos: ((settings.nutrition || {}).supplements || []).map((x) => x.name), notas: String((settings.nutrition || {}).foodNotes || '').slice(0, 300) || null,
     comoSeSiente: rb.days ? { energiaMedia1a5: rb.avgEnergy, diasConHinchazon: rb.bloatDays, horasDeSuenoMedias: rb.avgSleepH,
-      posibleRelacionHinchazon: hinchazonAlimentos_(bien, meals14).map((x) => x.food) } : null
+      posibleRelacionHinchazon: hinchazonAlimentos_(bien, meals14).map((x) => x.food), susNotas: rb.notes } : null
   };
   const ai = sanitizeRecipes_(callJson_('SMART', RECIPES_SYSTEM_, user, RECIPES_SCHEMA_, validateRecipes_));
   const out = { date: today, createdAt: new Date().toISOString(), gaps: gaps, summary: ai.summary, recipes: ai.recipes, shopping: shoppingList_(ai.recipes) };

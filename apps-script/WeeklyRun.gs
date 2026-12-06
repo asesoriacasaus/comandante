@@ -24,7 +24,7 @@ function weeklyMessage_(facts, plan, settings) {
       molestias: facts.training.pain, carreras: facts.runs, pesoMedioKg: facts.body.weight.avg, cambioPesoKg: facts.body.weight.delta, diasConComida: facts.nutrition.daysLogged,
       comoTeHasSentido: facts.bienestar && facts.bienestar.days ? { diasAnotados: facts.bienestar.days, energiaMedia1a5: facts.bienestar.avgEnergy, diasConPocaEnergia: facts.bienestar.lowEnergyDays,
         diasConHinchazon: facts.bienestar.bloatDays, horasDeSuenoMedias: facts.bienestar.avgSleepH, nochesDeMenosDe6h: facts.bienestar.shortSleepNights,
-        dolores: facts.bienestar.pains.map((x) => ({ zona: x.zone, dias: x.days, fuerte: x.maxLevel >= 3 })), posibleRelacionHinchazon: (facts.hinchazon || []).map((x) => x.food) } : null },
+        dolores: facts.bienestar.pains.map((x) => ({ zona: x.zone, dias: x.days, fuerte: x.maxLevel >= 3 })), posibleRelacionHinchazon: (facts.hinchazon || []).map((x) => x.food), susNotas: facts.bienestar.notes || [] } : null },
     ajusteDeCalorias: plan.adjustment.reason }) }];
   for (const tier of ['SMART', 'FAST']) {
     try {

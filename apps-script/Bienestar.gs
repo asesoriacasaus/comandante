@@ -124,7 +124,8 @@ function resumenBienestar_(records) {
     shortSleepNights: horas.filter((h) => h < 6).length,
     avgSleepQuality: avg_(nums((r) => r.sleep && r.sleep.quality)),
     avgSleepScore: avg_(nums((r) => r.sleep && r.sleep.score)),
-    pains: Object.keys(zonas).map((k) => zonas[k]).sort((a, b) => b.days - a.days || b.maxLevel - a.maxLevel).slice(0, 6)
+    pains: Object.keys(zonas).map((k) => zonas[k]).sort((a, b) => b.days - a.days || b.maxLevel - a.maxLevel).slice(0, 6),
+    notes: rs.filter((r) => typeof r.notes === 'string' && r.notes.trim()).slice(-5).map((r) => r.date + ': ' + r.notes.trim().slice(0, 200))
   };
 }
 
