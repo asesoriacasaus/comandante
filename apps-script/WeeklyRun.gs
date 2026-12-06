@@ -80,26 +80,29 @@ function weeklyReview(p) {
 
 // ---------- Disparadores de tiempo ----------
 
-function weeklyTrigger() {
-  try { weeklyReview({}); } catch (err) { console.error('weeklyTrigger ' + (err && err.code ? err.code : 'error')); }
-}
+// Desde diciembre de 2026 los correos los manda elcomandante.eu (server/correo.cjs), que tiene los datos al día.
+// Los disparadores de Apps Script quedan sin efecto para no mandar un balance con los datos viejos de Drive.
+function weeklyTrigger() { console.info('weeklyTrigger: lo hace ahora elcomandante.eu'); }
+function reminderTrigger() { console.info('reminderTrigger: lo hace ahora elcomandante.eu'); }
 
-function reminderTrigger() {
+/** Aviso de entreno si llevas días sin entrenar (lo lanza el servidor cada mañana). */
+function avisoEntreno_() {
   try {
     const settings = getSettings();
     const tz = settings.profile.timezone;
     const today = todayIso_(tz);
     const props = PropertiesService.getScriptProperties();
     const sessions = loadSessionsSince_(addDays_(today, -60), today);
-    if (!shouldRemind_(sessions, today, settings, props.getProperty('LAST_REMINDER'))) return;
+    if (!shouldRemind_(sessions, today, settings, props.getProperty('LAST_REMINDER'))) return { enviado: false };
     const plan = readPlan_();
-    if (!plan || !plan.cycle) return;
+    if (!plan || !plan.cycle) return { enviado: false };
     const pick = pickNextSession_(plan.cycle, sessions, loadRunsSince_(addDays_(today, -7), today), new Date().toISOString());
     const done = sortDone_(sessions);
     const mail = buildReminderEmail_(pick, daysBetween_(done[done.length - 1].date, today));
     MailApp.sendEmail({ to: mailTo_(settings), subject: mail.subject, body: mail.text, htmlBody: mail.html });
     props.setProperty('LAST_REMINDER', today);
-  } catch (err) { console.error('reminderTrigger ' + (err && err.code ? err.code : 'error')); }
+  } catch (err) { console.error('avisoEntreno_ ' + (err && err.code ? err.code : 'error')); }
+  return { ok: true };
 }
 
 /** Ejecutar una vez desde el editor: crea el correo semanal (domingo 19:00) y el aviso diario (hacia las 7:00). */
