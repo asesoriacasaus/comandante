@@ -1,3 +1,4 @@
+import { mantenerEncendida, soltarPantalla } from './pantalla.js';
 // Dictado con el reconocimiento de voz del propio iPhone (Web Speech API de Safari). Gratis: no gasta IA.
 // El texto se manda al servidor, que lo interpreta con reglas y solo si no encaja recurre a la IA (con texto, no audio).
 // Si el iPhone no lo permite (algunas versiones no lo dejan usar en apps de la pantalla de inicio), se vuelve a grabar audio.
@@ -53,9 +54,10 @@ export function crearDictado({ onParcial = () => {}, onError = () => {}, win = g
   }
 
   return {
-    start() { finales = []; parcial = ''; error = null; parado = false; nuevo(); rec.start(); vivo = true; },
+    start() { mantenerEncendida('dictado'); finales = []; parcial = ''; error = null; parado = false; nuevo(); rec.start(); vivo = true; },
     stop() {
       parado = true;
+      soltarPantalla('dictado');
       return new Promise((resolve) => {
         if (!vivo) { resolve({ texto: texto(), error }); return; }   // ya se había cerrado solo
         resolver = resolve;

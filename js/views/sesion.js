@@ -15,6 +15,7 @@ import { cargarEjercicios } from '../lib/ejercicios.js';
 import { abrirFormulario, nodoFormulario } from './serie-form.js';
 import { valoresDeHeard, valorDeCarga } from '../lib/serie.js';
 import { groupsEs, formatLoad, formatClock, formatDateEs, loadField, parseNum, describeHeard, quoteTranscript } from '../lib/format.js';
+import { mantenerEncendida, soltarPantalla } from '../lib/pantalla.js';
 
 /** Lo que la IA entendió y oyó en un pendiente: así se ve por qué no cuadra. */
 export function pendienteDetalle(p, session) {
@@ -32,7 +33,6 @@ const MOTIVOS = { unclear: 'No lo oí claro (ruido o pronunciación)', unknown_e
 const FLAGS = { inherited_load: 'Carga heredada de la serie anterior', load_from_plan: 'Carga tomada del plan' };
 
 const store = createIdbStore();
-let wakeLock = null;
 let cur = null;   // { st, toggle, queue }: la pantalla activa, para el reloj, el corte automático y la vuelta de la red
 
 const recorder = createRecorder({
@@ -166,11 +166,9 @@ async function blobToPayload(clip) {
   return { sessionId: clip.sessionId, clipId: clip.id, ts: clip.ts, mime: clip.mime, data };
 }
 
-async function requestWake() {
-  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { /* opcional */ }
-}
-function releaseWake() { try { if (wakeLock) wakeLock.release(); } catch (_) { /* opcional */ } wakeLock = null; }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeLock === null && location.hash === '#sesion') requestWake(); });
+// Durante la sesión la pantalla no se apaga; al volver a la app se pide otra vez (lib/pantalla.js).
+function requestWake() { mantenerEncendida('sesion'); }
+function releaseWake() { soltarPantalla('sesion'); }
 
 // Actualiza solo el reloj de descanso sin repintar toda la pantalla.
 function tick(el) {

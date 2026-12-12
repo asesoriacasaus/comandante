@@ -824,6 +824,7 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Se anota a toques desde una tarjeta en Hoy; solo el pantallazo del sueño usa la IA (modelo rápido, nunca inventa, se revisa antes de guardar y la imagen no se guarda).
   - Alimenta al Comandante: frase del día si dormiste poco, vas sin energía o anotas un dolor fuerte (no cambia cargas); mensaje de inicio de sesión; recetas (hinchazón, energía y sueño, con una pista local de alimentos que se repiten antes de los días con hinchazón, presentada como observación y no como diagnóstico); sección "Cómo te has sentido" en el correo semanal.
   - Entra en exportar e importar. Son datos de salud: nunca se escriben en el registro del servidor.
+- **Pantalla encendida al grabar** (12 de diciembre): `js/lib/pantalla.js` pide el bloqueo de pantalla (Wake Lock) mientras se graba audio, se dicta o hay una sesión en marcha, y lo vuelve a pedir al volver a la app. Antes solo lo hacía la sesión, y no lo recuperaba tras salir y volver. En el iPhone necesita iOS 18.4 o posterior con la app en la pantalla de inicio (antes, Apple lo ignoraba en ese modo).
 - **Pendiente del dueño:** cerrar la app antigua (borrar `APP_TOKEN` de las Propiedades del script), revocar el token de la API de Hostinger de este entorno, restringir la clave de Gemini a la Generative Language API y ponerle presupuesto con aviso.
 
 ### 18.2 Arquitectura de destino

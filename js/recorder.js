@@ -1,6 +1,7 @@
 // Grabación de clips (MediaRecorder) y almacén local (IndexedDB). El micrófono se pide una sola vez
 // por sesión y el mismo flujo de audio se reutiliza para todos los clips (iOS lo pide al abrir la app).
 import { pickAudioMime } from './lib/media.js';
+import { mantenerEncendida, soltarPantalla } from './lib/pantalla.js';
 
 export const MAX_CLIP_MS = 75000; // 75 s: por debajo del límite de 2 MB con holgura
 
@@ -81,6 +82,7 @@ export function createRecorder({ onTick = () => {}, onAutoStop = () => {} } = {}
   }
 
   function releaseMic() {
+    soltarPantalla('grabar');
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     try { if (fuente) fuente.disconnect(); } catch (_) { /* nada */ }
@@ -88,8 +90,9 @@ export function createRecorder({ onTick = () => {}, onAutoStop = () => {} } = {}
   }
 
   async function start() {
+    mantenerEncendida('grabar');   // que el móvil no se bloquee mientras se graba
     prepararAudio();
-    await acquireMic();
+    try { await acquireMic(); } catch (err) { soltarPantalla('grabar'); throw err; }
     conectarAnalizador();
     const mime = pickAudioMime();
     rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -105,6 +108,7 @@ export function createRecorder({ onTick = () => {}, onAutoStop = () => {} } = {}
     return new Promise((resolve, reject) => {
       if (!rec || rec.state !== 'recording') { reject(new Error('No se está grabando')); return; }
       clearInterval(timer); clearTimeout(auto);
+      soltarPantalla('grabar');
       rec.onstop = () => {
         const mime = rec.mimeType || pickAudioMime() || 'audio/mp4';
         resolve({ blob: new Blob(chunks, { type: mime }), mime: mime, ms: Date.now() - t0 });
