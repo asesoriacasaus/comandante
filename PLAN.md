@@ -825,6 +825,10 @@ Se irán añadiendo aquí. Se desarrollan juntas cuando el usuario lo pida. **El
   - Alimenta al Comandante: frase del día si dormiste poco, vas sin energía o anotas un dolor fuerte (no cambia cargas); mensaje de inicio de sesión; recetas (hinchazón, energía y sueño, con una pista local de alimentos que se repiten antes de los días con hinchazón, presentada como observación y no como diagnóstico); sección "Cómo te has sentido" en el correo semanal.
   - Entra en exportar e importar. Son datos de salud: nunca se escriben en el registro del servidor.
 - **Pantalla encendida al grabar** (12 de diciembre): `js/lib/pantalla.js` pide el bloqueo de pantalla (Wake Lock) mientras se graba audio, se dicta o hay una sesión en marcha, y lo vuelve a pedir al volver a la app. Antes solo lo hacía la sesión, y no lo recuperaba tras salir y volver. En el iPhone necesita iOS 18.4 o posterior con la app en la pantalla de inicio (antes, Apple lo ignoraba en ese modo).
+- **¿Cómo estoy?** (13 de diciembre): pantalla nueva (`#estado`, desde Hoy y Más) para preguntarle al Comandante por tu estado o pedir un resumen global (`apps-script/Estado.gs`, `estado.preguntar` y `estado.historial`).
+  - Cruza los últimos 7 días (entreno, carreras, peso y medidas, comida y micronutrientes, energía, hinchazón, sueño, dolores y notas), lo de hoy y el plan; responde con la personalidad, en 3 a 6 frases y de 2 a 4 consejos.
+  - Nunca cambia cargas ni calorías, no diagnostica y deriva al profesional ante dolor fuerte o repetido. Si la IA falla, enseña los datos sin interpretar.
+  - Guarda las 20 últimas respuestas en `estado/historial.json`; nada se escribe en el registro del servidor.
 - **Pendiente del dueño:** cerrar la app antigua (borrar `APP_TOKEN` de las Propiedades del script), revocar el token de la API de Hostinger de este entorno, restringir la clave de Gemini a la Generative Language API y ponerle presupuesto con aviso.
 
 ### 18.2 Arquitectura de destino

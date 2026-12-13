@@ -45,6 +45,7 @@ const SHELL = [
   './js/lib/uso-ia.js',
   './js/lib/bienestar.js',
   './js/lib/pantalla.js',
+  './js/views/estado.js',
   './js/lib/dictado.js',
   './js/lib/barra.js',
   './js/lib/plegable.js',

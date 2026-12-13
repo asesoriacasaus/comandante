@@ -155,7 +155,8 @@ function bloqueBienestar(el) {
       })].filter(Boolean));
   };
   pintarCaja();
-  return caja;
+  return h('div', {}, caja, h('a', { class: 'card enlace-estado', href: '#estado' },
+    h('span', {}, h('b', {}, '¿Cómo estoy?'), h('small', {}, 'Pregúntale al Comandante por tu estado')), h('span', { 'aria-hidden': 'true' }, '›')));
 }
 
 // Se entra en la sesión al instante con la copia que ya hay en pantalla; el servidor la marca como empezada

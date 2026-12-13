@@ -2,6 +2,7 @@
 import { h } from '../lib/dom.js';
 
 const FILAS = [
+  ['#estado', '¿Cómo estoy?', 'Pregúntale al Comandante: resumen con todos tus datos'],
   ['#progreso', 'Progreso', 'Fuerza, volumen semanal y tus récords'],
   ['#carreras', 'Carreras', 'Tus salidas a correr y su ritmo'],
   ['#ajustes', 'Ajustes', 'Conexión, material, comida y correo semanal'],

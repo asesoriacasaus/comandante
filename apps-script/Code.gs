@@ -62,6 +62,8 @@ function doPost(e) {
     'bienestar.save': () => bienestarSave(payload),
     'bienestar.list': () => bienestarList(payload),
     'bienestar.sleepImage': () => bienestarSleepImage(payload),
+    'estado.preguntar': () => estadoPreguntar(payload),
+    'estado.historial': () => estadoHistorial(),
     'weekly.review': () => weeklyReview(payload),
     'export.all': () => exportAll(),
     'import.all': () => importAll(payload),

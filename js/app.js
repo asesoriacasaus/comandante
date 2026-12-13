@@ -8,11 +8,12 @@ const LOADERS = {
   hoy: () => import('./views/hoy.js'), diario: () => import('./views/diario.js'), cuerpo: () => import('./views/cuerpo.js'),
   comida: () => import('./views/comida.js'), mas: () => import('./views/mas.js'), ajustes: () => import('./views/ajustes.js'),
   prueba: () => import('./views/prueba.js'), sesion: () => import('./views/sesion.js'), revision: () => import('./views/revision.js'),
-  guia: () => import('./views/guia.js'), carreras: () => import('./views/carreras.js'), progreso: () => import('./views/progreso.js')
+  guia: () => import('./views/guia.js'), carreras: () => import('./views/carreras.js'), progreso: () => import('./views/progreso.js'),
+  estado: () => import('./views/estado.js')
 };
 const cargados = {};
 // Ajustes y prueba cuelgan de "Más".
-const TAB_OF = { ajustes: 'mas', prueba: 'mas', sesion: 'hoy', revision: 'hoy', guia: 'cuerpo', carreras: 'mas', progreso: 'mas' };
+const TAB_OF = { ajustes: 'mas', prueba: 'mas', sesion: 'hoy', revision: 'hoy', guia: 'cuerpo', carreras: 'mas', progreso: 'mas', estado: 'hoy' };
 const view = document.getElementById('view');
 
 function currentRoute() {
@@ -23,7 +24,7 @@ function currentRoute() {
 // Cada sección recuerda dónde se quedó el desplazamiento: al volver a ella se recupera; al entrar en una nueva, arriba.
 const scrolls = {};
 let rutaAnterior = null;
-const TABS = new Set(['hoy', 'diario', 'cuerpo', 'comida', 'mas', 'progreso', 'carreras', 'ajustes', 'guia']);
+const TABS = new Set(['hoy', 'diario', 'cuerpo', 'comida', 'mas', 'progreso', 'carreras', 'ajustes', 'guia', 'estado']);
 
 async function render() {
   const key = currentRoute();
