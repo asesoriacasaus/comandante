@@ -138,3 +138,30 @@ test('pantallazo del sueño: la IA lee los datos, se descarta lo imposible y no 
   const otra = (await llamar(store, 'bienestar.sleepImage', { mime: 'image/jpeg', data: img2 }, { fetch: respuesta('{"kind":"other"}') })).respuesta;
   assert.equal(otra.error.code, 'VALIDATION');
 });
+
+test('pregúntale al Comandante: cruza todos los datos, guarda el historial y sin IA da los datos', async () => {
+  const store = memoria();
+  await llamar(store, 'bienestar.save', { record: { date: '2026-12-05', energy: 2, sleep: { hours: 5 } } });
+  let enviado = null;
+  const fetch = async (url, init) => {
+    enviado = JSON.parse(init.body);
+    return { status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"respuesta":"Vas cansado.","puntos":["Acuéstate antes"]}' }] } }] }) };
+  };
+  const r = (await llamar(store, 'estado.preguntar', { pregunta: '¿Por qué estoy cansado?' }, { fetch })).respuesta;
+  assert.equal(r.ok, true, JSON.stringify(r.error));
+  assert.equal(r.data.respuesta, 'Vas cansado.');
+  assert.equal(r.data.fuente, 'ia');
+  const texto = JSON.stringify(enviado.contents);
+  assert.ok(texto.includes('Por qué estoy cansado') && texto.includes('horasDeSuenoMedias') && texto.includes('comidaHastaAhora'));
+  const h = (await llamar(store, 'estado.historial', {})).respuesta;
+  assert.equal(h.data.historial.length, 1);
+  assert.equal(h.data.historial[0].pregunta, '¿Por qué estoy cansado?');
+  const fallo = async () => ({ status: 500, text: async () => '' });
+  const n = (await llamar(store, 'estado.preguntar', {}, { fetch: fallo })).respuesta;
+  assert.equal(n.ok, true, JSON.stringify(n.error));
+  assert.equal(n.data.fuente, 'neutral');
+  assert.ok(n.data.puntos.length >= 3);
+  assert.equal((await llamar(store, 'estado.historial', {})).respuesta.data.historial.length, 1, 'lo neutro no se guarda');
+  const larga = (await llamar(store, 'estado.preguntar', { pregunta: 'x'.repeat(301) })).respuesta;
+  assert.equal(larga.error.code, 'VALIDATION');
+});

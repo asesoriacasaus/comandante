@@ -708,3 +708,15 @@ body.hoja-abierta .barra-accion { visibility: hidden; }
 .bienestar-otra { display: flex; gap: 8px; align-items: center; }
 .bienestar-otra input { flex: 1; min-width: 0; margin: 0; }
 .bienestar-dolor .chip:not(.activo) { background: var(--tarjeta); }
+
+/* ¿Cómo estoy? */
+.enlace-estado { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--tinta); text-decoration: none; }
+.enlace-estado span:first-child { display: grid; gap: 2px; }
+.enlace-estado small { color: var(--tinta-2); font: 400 13px var(--sans); }
+.estado-respuesta { margin: 18px 0 0; }
+.estado-respuesta .mensaje { margin: 6px 0 10px; }
+.estado-pregunta { margin: 0; font: 600 15px var(--sans); color: var(--tinta-2); }
+.estado-puntos { margin: 0 0 6px; padding-left: 20px; font: 400 15px/1.5 var(--sans); }
+.estado-puntos li { margin: 0 0 6px; }
+.estado-respuesta:not(.destacada) .mensaje { font-size: 15px; }
+textarea[aria-label="Tu pregunta"] { width: 100%; margin: 4px 0 0; }

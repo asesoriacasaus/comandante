@@ -1609,6 +1609,30 @@ function test_pure_bienestar() {
   return 'ok';
 }
 
+function test_pure_estado() {
+  assert_(validatePregunta_('').length === 0 && validatePregunta_(undefined).length === 0, 'sin pregunta vale: resumen global');
+  assert_(validatePregunta_(new Array(302).join('a')).length > 0 && validatePregunta_(5).length > 0, 'pregunta larga o no texto');
+  assert_(validateEstadoIa_({ respuesta: 'Vas bien.', puntos: ['Duerme más'] }).length === 0, 'respuesta válida');
+  assert_(validateEstadoIa_({ respuesta: ' ', puntos: [] }).length > 0 && validateEstadoIa_({ respuesta: 'x', puntos: [3] }).length > 0, 'respuesta inválida');
+  const s = sanitizeEstado_({ respuesta: '  Hola  ', puntos: ['a', ' ', 'b', 'c', 'd', 'e'] });
+  assert_(s.respuesta === 'Hola' && s.puntos.length === 4 && s.puntos[0] === 'a', 'se recorta y se quitan vacíos');
+  const hoy = '2026-11-20';
+  const meals = [{ date: '2026-11-19', mealType: 'lunch', items: [{ name: 'Lentejas', quantity: 300, unit: 'g', kcal: 400, proteinG: 25, carbsG: 50, fatG: 8 }] }];
+  const bien = [{ date: '2026-11-19', energy: 2, bloating: 2, sleep: { hours: 5.5 }, pains: [{ zone: 'Rodilla', level: 3 }], notes: 'mal día' }];
+  const facts = weeklyFacts_({ today: hoy, sessions: [], runs: [], meals: meals, body: [], bienestar: bien, targets: { kcal: 2400, proteinG: 160 }, library: exerciseSeed_(), settings: defaultSettings_() });
+  const plan = { adjustment: calorieAdjustment_(facts), priorityGroups: [], stalled: [], nextSession: { key: 'A', groups: ['chest'] } };
+  const d = datosEstado_(facts, bien[0], { kcal: 400, proteinG: 25 }, plan);
+  assert_(d.fecha === hoy && d.ultimos7Dias.comida.diasRegistrados === 1 && d.ultimos7Dias.comida.objetivo.kcal === 2400, 'comida de la semana con objetivo');
+  assert_(d.ultimos7Dias.comoSeHaSentido.diasConHinchazon === 1 && d.ultimos7Dias.comoSeHaSentido.dolores[0].fuerte === true, 'bienestar de la semana');
+  assert_(d.hoy.comoSeSiente.dolores[0] === 'Rodilla (fuerte)' && d.hoy.comidaHastaAhora.proteinaG === 25, 'lo de hoy');
+  assert_(d.plan.proximaSesion.indexOf('A') === 0 && typeof d.plan.ajusteDeCalorias === 'string', 'plan');
+  assert_(datosEstado_(facts, null, null, plan).hoy.comoSeSiente === null, 'sin registro de hoy');
+  const n = estadoNeutro_(facts, plan);
+  assert_(n.respuesta.length > 0 && n.puntos.length >= 3, 'respaldo sin IA con los datos');
+  assert_(ESTADO_TAREA_.indexOf('profesional') >= 0 && ESTADO_TAREA_.indexOf('no inventes') >= 0, 'el prompt prohíbe inventar y deriva al profesional');
+  return 'ok';
+}
+
 function test_all() {
   const results = [];
   [test_pure_validators, test_pure_metrics, test_pure_helpers, test_pure_auth_lockout,
@@ -1616,7 +1640,7 @@ function test_all() {
     test_pure_plan_rules, test_pure_settings, test_pure_plan_from_history, test_pure_ai_plan,
     test_pure_prompts, test_pure_dictation, test_pure_clip_validation, test_pure_edit_ops, test_pure_ids,
     test_pure_review, test_pure_save_validation, test_pure_bar_inference, test_pure_measurements, test_pure_body_extraction, test_pure_scale, test_pure_nutrition_targets, test_pure_meal_extraction, test_pure_meal_totals,
-    test_pure_runs, test_pure_weekly_facts, test_pure_weekly_rules, test_pure_weekly_email, test_pure_reminder, test_pure_week_key, test_pure_export_import, test_pure_lenient_loads, test_pure_manual_entry, test_pure_caso_real_cruce_poleas, test_pure_friendly_errors, test_pure_session_summary, test_pure_set_time, test_pure_op_once, test_pure_clip_ruido, test_pure_recipes, test_pure_debrief, test_pure_meal_inputs, test_pure_supplements, test_pure_ai_saver, test_pure_sup_catalogo, test_pure_food_db, test_pure_reglas_dictado, test_pure_descanso_real, test_pure_extras, test_pure_sesion_de_hoy, test_pure_recuperar_sesion, test_pure_cambiar_ejercicio, test_pure_bienestar,
+    test_pure_runs, test_pure_weekly_facts, test_pure_weekly_rules, test_pure_weekly_email, test_pure_reminder, test_pure_week_key, test_pure_export_import, test_pure_lenient_loads, test_pure_manual_entry, test_pure_caso_real_cruce_poleas, test_pure_friendly_errors, test_pure_session_summary, test_pure_set_time, test_pure_op_once, test_pure_clip_ruido, test_pure_recipes, test_pure_debrief, test_pure_meal_inputs, test_pure_supplements, test_pure_ai_saver, test_pure_sup_catalogo, test_pure_food_db, test_pure_reglas_dictado, test_pure_descanso_real, test_pure_extras, test_pure_sesion_de_hoy, test_pure_recuperar_sesion, test_pure_cambiar_ejercicio, test_pure_bienestar, test_pure_estado,
     test_commit_roundtrip].forEach((fn) => {
     try {
       results.push(fn.name + ': ' + fn());
